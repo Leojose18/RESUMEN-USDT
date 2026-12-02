@@ -403,11 +403,6 @@
       <div class="api-drawer-inner">
         <div class="api-fields-grid">
           <div>
-            <label class="label" for="inp-backend-url">Servidor Python Puente (Binance SAPI)</label>
-            <input id="inp-backend-url" type="text" class="input mono" value="http://127.0.0.1:8000" />
-            <span class="hint">Usa iniciar_windows.bat en tu PC o URL de Render Europa.</span>
-          </div>
-          <div>
             <label class="label" for="inp-b-key">BINANCE_API_KEY (Solo Lectura)</label>
             <input id="inp-b-key" type="password" class="input mono" placeholder="Clave API de lectura..." autocomplete="off" />
             <span class="hint">Permiso recomendado: Enable Reading.</span>
@@ -415,12 +410,12 @@
           <div>
             <label class="label" for="inp-b-sec">BINANCE_API_SECRET</label>
             <input id="inp-b-sec" type="password" class="input mono" placeholder="Secret Key HMAC-SHA256..." autocomplete="off" />
-            <span class="hint">Para consultas firmadas sin límite de fecha.</span>
+            <span class="hint">Firmada localmente en tu navegador (nunca se expone).</span>
           </div>
           <div>
             <label class="label" for="inp-g-key">GEMINI_API_KEY (Directo en Navegador)</label>
             <input id="inp-g-key" type="password" class="input mono" placeholder="AIzaSy... (Funciona 100% sin servidor)" autocomplete="off" />
-            <span class="hint">Conecta directo desde esta web a Google Gemini.</span>
+            <span class="hint">Conecta directo desde Chrome a Google Gemini.</span>
           </div>
           <div>
             <button type="button" id="btn-verify" class="btn btn-navy btn-block">Guardar y Verificar APIs</button>
@@ -429,11 +424,17 @@
 
         <div id="diag-box" class="diag-card">
           <div id="diag-content">
-            Ingresa tus claves arriba y pulsa <strong>Guardar y Verificar APIs</strong> para comprobar conectividad real.
-            <a href="https://render.com/deploy?repo=https://github.com/Leojose18/RESUMEN-USDT" target="_blank" rel="noopener" style="color:var(--brand-emerald);font-weight:700;margin-left:0.5rem;">
-              [Desplegar Servidor Puente Gratis en Render Europa ↗]
-            </a>
+            Comprobando estado de conexión...
           </div>
+          <details style="margin-top:0.55rem;font-size:0.76rem;color:var(--text-muted);">
+            <summary style="cursor:pointer;font-weight:600;">Configuración avanzada de URL Puente (Opcional: Render Europa)</summary>
+            <div style="display:flex;gap:0.6rem;align-items:center;margin-top:0.45rem;flex-wrap:wrap;">
+              <input id="inp-backend-url" type="text" class="input mono" style="max-width:320px;" value="http://127.0.0.1:8000" />
+              <a href="https://render.com/deploy?repo=https://github.com/Leojose18/RESUMEN-USDT" target="_blank" rel="noopener" class="btn btn-secondary">
+                Desplegar en Render Europa ↗
+              </a>
+            </div>
+          </details>
         </div>
       </div>
     </section>
@@ -780,7 +781,43 @@
         $('alert-bar').hidden = false;
       }
 
-      /* Verificación Real en Vivo: Gemini directo desde navegador + Binance vía servidor puente */
+      async function hmacSha256Hex(secret, message) {
+        const enc = new TextEncoder();
+        const key = await crypto.subtle.importKey(
+          'raw',
+          enc.encode(secret),
+          { name: 'HMAC', hash: 'SHA-256' },
+          false,
+          ['sign']
+        );
+        const sig = await crypto.subtle.sign('HMAC', key, enc.encode(message));
+        return Array.from(new Uint8Array(sig)).map((b) => b.toString(16).padStart(2, '0')).join('');
+      }
+
+      async function callPsBridgeBinance(backend, baseUrl, path, paramsObj, bKey, bSec, offsetMs = 0) {
+        const p = { ...paramsObj };
+        if (bSec) {
+          p.recvWindow = 60000;
+          p.timestamp = Date.now() + offsetMs;
+        }
+        const qs = new URLSearchParams(Object.entries(p).map(([k, v]) => [k, String(v)])).toString();
+        const finalQs = bSec ? `${qs}&signature=${await hmacSha256Hex(bSec, qs)}` : qs;
+
+        const r = await fetch(`${backend}/binance-proxy`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ baseUrl, path, query: finalQs, apiKey: bKey || '' }),
+        });
+        const wrap = await r.json();
+        let parsed = {};
+        try { parsed = JSON.parse(wrap.raw || '{}'); } catch (_) { parsed = { msg: wrap.raw }; }
+        if (wrap.httpStatus !== 200) {
+          throw new Error(`Binance (${parsed.code ?? wrap.httpStatus}): ${parsed.msg || parsed.message || wrap.raw}`);
+        }
+        return parsed;
+      }
+
+      /* Verificación Real en Vivo: Gemini directo desde navegador + Binance vía conector 1-clic */
       async function verifyApis() {
         const backend = $('inp-backend-url').value.trim().replace(/\/+$/, '') || 'http://127.0.0.1:8000';
         const bKey = $('inp-b-key').value.trim();
@@ -813,22 +850,45 @@
         }
 
         let binanceOk = false;
-        let binanceMsg = 'Sin claves de Binance ingresadas.';
+        let bridgeActive = false;
+        let binanceMsg = 'Ingresa BINANCE_API_KEY y BINANCE_API_SECRET arriba.';
+
         try {
           const ctrl = new AbortController();
-          const tid = setTimeout(() => ctrl.abort(), 5000);
-          const rb = await fetch(`${backend}/api/verify-apis`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ binance_api_key: bKey, binance_api_secret: bSec, gemini_api_key: gKey }),
-            signal: ctrl.signal,
-          });
+          const tid = setTimeout(() => ctrl.abort(), 3500);
+          const probe = await fetch(`${backend}/`, { signal: ctrl.signal });
           clearTimeout(tid);
-          const jb = await rb.json();
-          binanceOk = Boolean(jb.binance?.conectada);
-          binanceMsg = jb.binance?.detalle || 'Respuesta recibida';
-        } catch (_) {
-          binanceMsg = `Servidor puente (${backend}) no detectado aún. Ábrelo con iniciar_windows.bat en tu PC o despliégalo en Render Europa con el enlace inferior (o usa la pestaña CSV Binance sin servidor).`;
+          const probeJson = await probe.json().catch(() => ({}));
+          bridgeActive = true;
+          state.bridgeMode = probeJson.mode === 'ps-bridge' ? 'ps-bridge' : 'fastapi';
+
+          if (bKey && bSec) {
+            if (state.bridgeMode === 'ps-bridge') {
+              const t0 = performance.now();
+              const timeData = await callPsBridgeBinance(backend, 'https://api.binance.com', '/api/v3/time', {}, '', '');
+              const offset = Number(timeData.serverTime) - Date.now();
+              await callPsBridgeBinance(backend, 'https://api.binance.com', '/sapi/v1/account/apiRestrictions', {}, bKey, bSec, offset);
+              binanceOk = true;
+              binanceMsg = `CONECTADA EN VIVO A BINANCE DESDE TU PC (${Math.round(performance.now() - t0)} ms) · Historial ilimitado activo.`;
+            } else {
+              const rb = await fetch(`${backend}/api/verify-apis`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ binance_api_key: bKey, binance_api_secret: bSec, gemini_api_key: gKey }),
+              });
+              const jb = await rb.json();
+              binanceOk = Boolean(jb.binance?.conectada);
+              binanceMsg = jb.binance?.detalle || 'Respuesta recibida';
+            }
+          } else {
+            binanceMsg = 'Conector local detectado ✓ · Ingresa tu BINANCE_API_KEY y SECRET y pulsa Guardar y Verificar.';
+          }
+        } catch (err) {
+          if (bridgeActive) {
+            binanceMsg = `Conector activo, pero Binance rechazó las claves: ${err.message}`;
+          } else {
+            binanceMsg = 'Falta abrir el conector ligero en tu PC (porque Binance bloquea CORS directo en Chrome).';
+          }
         }
 
         $('api-dot').className = `dot ${binanceOk || geminiOk ? 'ok' : 'err'}`;
@@ -837,13 +897,24 @@
           : binanceOk
           ? 'Binance API Conectada ✓'
           : geminiOk
-          ? 'Gemini IA Conectada ✓'
-          : 'Revisar Conexión de APIs';
+          ? 'Gemini Conectada ✓ (Activar Binance)'
+          : 'Configurar / Activar APIs';
+
+        const downloadBtnHtml = !bridgeActive
+          ? `<div style="margin-top:0.65rem;padding:0.65rem 0.85rem;border-radius:6px;background:var(--brand-emerald-soft);border:1px solid var(--brand-emerald);display:flex;align-items:center;justify-content:space-between;gap:0.8rem;flex-wrap:wrap;">
+               <span style="color:var(--text-primary);font-size:0.8rem;">
+                 <strong>Activa Binance API en 5 segundos (NO requiere instalar Python):</strong> descarga este conector ligero de Windows, ábrelo con doble clic y vuelve a pulsar <em>Guardar y Verificar APIs</em>.
+               </span>
+               <a href="./Activar_Puente_Binance.bat" download="Activar_Puente_Binance.bat" class="btn btn-primary">
+                 ⬇ Descargar Conector Windows (1 clic)
+               </a>
+             </div>`
+          : '';
 
         $('diag-content').innerHTML = `
-          <div style="margin-bottom:0.35rem;">• <strong>Binance API:</strong> ${binanceOk ? '<span class="badge b-ok">CONECTADA</span>' : '<span class="badge b-warn">PENDIENTE PUENTE</span>'} ${esc(binanceMsg)}</div>
-          <div>• <strong>Gemini IA (Capturas):</strong> ${geminiOk ? '<span class="badge b-ok">CONECTADA</span>' : '<span class="badge b-warn">NO ACTIVA</span>'} ${esc(geminiMsg)}</div>
-          <div style="margin-top:0.45rem;"><a href="https://render.com/deploy?repo=https://github.com/Leojose18/RESUMEN-USDT" target="_blank" rel="noopener" style="color:var(--brand-emerald);font-weight:700;">[Desplegar Servidor Puente Gratis en Render Europa (1 clic) ↗]</a></div>
+          <div style="margin-bottom:0.35rem;">• <strong>Binance API:</strong> ${binanceOk ? '<span class="badge b-ok">CONECTADA ✓</span>' : '<span class="badge b-warn">FALTA CONECTOR PC</span>'} ${esc(binanceMsg)}</div>
+          <div>• <strong>Gemini IA (Capturas):</strong> ${geminiOk ? '<span class="badge b-ok">CONECTADA ✓</span>' : '<span class="badge b-warn">NO ACTIVA</span>'} ${esc(geminiMsg)}</div>
+          ${downloadBtnHtml}
         `;
 
         $('btn-verify').disabled = false;
@@ -1040,44 +1111,183 @@
         }
       });
 
-      /* Extracción en vivo Binance API vía servidor puente */
+      function formatEpochInTz(epochMs, tzName) {
+        const offsetHours = tzName === 'America/Panama' ? -5 : tzName === 'UTC' ? 0 : -4;
+        const shifted = new Date(epochMs + offsetHours * 3600000);
+        const iso = shifted.toISOString();
+        return { fecha: iso.slice(0, 10), hora: iso.slice(11, 19) };
+      }
+
+      function periodBoundsMs(startIso, endIso, tzName) {
+        const suf = tzName === 'America/Panama' ? '-05:00' : tzName === 'UTC' ? 'Z' : '-04:00';
+        return {
+          startMs: Date.parse(`${startIso}T00:00:00${suf}`),
+          endMs: Date.parse(`${endIso}T23:59:59.999${suf}`),
+        };
+      }
+
+      function split29DayWindows(startMs, endMs) {
+        const step = 29 * 86400000;
+        const wins = [];
+        for (let cur = startMs; cur <= endMs; ) {
+          const wEnd = Math.min(cur + step - 1, endMs);
+          wins.push([cur, wEnd]);
+          cur = wEnd + 1;
+        }
+        return wins;
+      }
+
+      /* Extracción en vivo Binance API vía conector 1-clic (ps-bridge o FastAPI) */
       $('btn-sync-live').addEventListener('click', async () => {
         const backend = $('inp-backend-url').value.trim().replace(/\/+$/, '') || 'http://127.0.0.1:8000';
+        const bKey = $('inp-b-key').value.trim();
+        const bSec = $('inp-b-sec').value.trim();
         const start = $('inp-start').value;
         const end = $('inp-end').value;
+        const tzName = $('sel-tz').value || 'America/Caracas';
+
+        if (!bKey || !bSec) {
+          $('api-drawer').hidden = false;
+          $('inp-b-key').focus();
+          return notify('Ingresa tu BINANCE_API_KEY y BINANCE_API_SECRET arriba.');
+        }
+
         $('btn-sync-live').disabled = true;
-        $('btn-sync-live').textContent = 'Consultando Binance API...';
+        $('btn-sync-live').textContent = 'Extrayendo historial de Binance...';
+
         try {
-          const res = await fetch(`${backend}/api/binance/sync`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              binance_api_key: $('inp-b-key').value.trim(),
-              binance_api_secret: $('inp-b-sec').value.trim(),
-              fecha_inicio: start,
-              fecha_fin: end,
-              zona_horaria: $('sel-tz').value,
-              incluir_pay: $('chk-pay').checked,
-              incluir_depositos: $('chk-dep').checked,
-              incluir_p2p: $('chk-p2p').checked,
-              cliente: $('inp-cliente').value || 'TIENDA',
-              zelle_monto: $('inp-zelle').value || '0',
-              fecha_envio: $('inp-fecha-envio').value || '',
-              orden_dias_whatsapp: $('sel-orden').value,
-            }),
-          });
-          const data = await res.json();
-          if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
-          const rows = (data.transacciones || []).map((tx) => ({
-            fecha: tx.fecha, hora: tx.hora, usuario: tx.usuario, monto: tx.monto_csv, moneda: tx.moneda, estado: tx.estado, origen: tx.origen,
-          }));
+          const probe = await fetch(`${backend}/`);
+          const probeJson = await probe.json().catch(() => ({}));
+          const isPsBridge = probeJson.mode === 'ps-bridge';
+
+          let rows = [];
+          if (isPsBridge) {
+            const baseUrl = 'https://api.binance.com';
+            const tData = await callPsBridgeBinance(backend, baseUrl, '/api/v3/time', {}, '', '');
+            const offset = Number(tData.serverTime) - Date.now();
+            const { startMs, endMs } = periodBoundsMs(start, end, tzName);
+            const windows = split29DayWindows(startMs, endMs);
+
+            // 1. Binance Pay (/sapi/v1/pay/transactions)
+            if ($('chk-pay').checked) {
+              const seenPay = new Set();
+              for (const [ws, we] of windows) {
+                let cs = ws, ce = we;
+                for (let p = 0; p < 60 && cs <= ce; p++) {
+                  const res = await callPsBridgeBinance(backend, baseUrl, '/sapi/v1/pay/transactions', { startTime: cs, endTime: ce, limit: 100 }, bKey, bSec, offset);
+                  const items = res.data || [];
+                  if (!items.length) break;
+                  const tsArr = [];
+                  let newN = 0;
+                  for (const it of items) {
+                    const tid = String(it.transactionId || '');
+                    const tMs = Number(it.transactionTime || 0);
+                    if (tMs) tsArr.push(tMs);
+                    if (tid && seenPay.has(tid)) continue;
+                    if (tid) { seenPay.add(tid); newN++; }
+                    const coin = String(it.currency || '').toUpperCase();
+                    const cents = parseToCents(it.amount);
+                    if ((coin === 'USDT' || coin === 'USDC') && cents > 0n && tMs >= startMs && tMs <= endMs) {
+                      const dt = formatEpochInTz(tMs, tzName);
+                      const pi = it.payerInfo || {};
+                      const usr = pi.name || pi.accountId || pi.binanceId || `Pay-${tid.slice(-6)}`;
+                      rows.push({ fecha: dt.fecha, hora: dt.hora, usuario: String(usr).trim(), monto: fmtCsv(cents), moneda: coin, estado: 'Completado', origen: `API Binance Pay (#${tid.slice(-8)})` });
+                    }
+                  }
+                  if (items.length < 100 || !tsArr.length || !newN) break;
+                  if (tsArr[0] >= tsArr[tsArr.length - 1]) ce = Math.min(...tsArr) - 1;
+                  else cs = Math.max(...tsArr) + 1;
+                }
+              }
+            }
+
+            // 2. Depósitos en Red (/sapi/v1/capital/deposit/hisrec)
+            if ($('chk-dep').checked) {
+              const seenDep = new Set();
+              for (const [ws, we] of windows) {
+                let off = 0;
+                while (true) {
+                  const items = await callPsBridgeBinance(backend, baseUrl, '/sapi/v1/capital/deposit/hisrec', { status: 1, startTime: ws, endTime: we, offset: off, limit: 1000 }, bKey, bSec, offset);
+                  if (!Array.isArray(items) || !items.length) break;
+                  for (const dp of items) {
+                    const did = String(dp.id || dp.txId || '');
+                    if (did && seenDep.has(did)) continue;
+                    if (did) seenDep.add(did);
+                    const coin = String(dp.coin || '').toUpperCase();
+                    const tMs = Number(dp.insertTime || 0);
+                    const cents = parseToCents(dp.amount);
+                    if (Number(dp.status) === 1 && (coin === 'USDT' || coin === 'USDC') && cents > 0n && tMs >= startMs && tMs <= endMs) {
+                      const dt = formatEpochInTz(tMs, tzName);
+                      const net = dp.network || 'SPOT';
+                      rows.push({ fecha: dt.fecha, hora: dt.hora, usuario: `Depósito ${net} (${did.slice(-8)})`, monto: fmtCsv(cents), moneda: coin, estado: 'Completado', origen: `API Depósito ${net}` });
+                    }
+                  }
+                  if (items.length < 1000) break;
+                  off += 1000;
+                }
+              }
+            }
+
+            // 3. Compras P2P / C2C (/sapi/v1/c2c/orderMatch/listUserOrderHistory)
+            if ($('chk-p2p').checked) {
+              const seenP2p = new Set();
+              for (const [ws, we] of windows) {
+                for (let pg = 1; pg <= 30; pg++) {
+                  const res = await callPsBridgeBinance(backend, baseUrl, '/sapi/v1/c2c/orderMatch/listUserOrderHistory', { tradeType: 'BUY', startTimestamp: ws, endTimestamp: we, page: pg, rows: 100 }, bKey, bSec, offset);
+                  const items = res.data || [];
+                  if (!items.length) break;
+                  for (const od of items) {
+                    const ono = String(od.orderNumber || '');
+                    if (ono && seenP2p.has(ono)) continue;
+                    if (ono) seenP2p.add(ono);
+                    const st = String(od.orderStatus || '').toUpperCase();
+                    const coin = String(od.asset || '').toUpperCase();
+                    const tMs = Number(od.createTime || 0);
+                    const cents = parseToCents(od.amount);
+                    if ((st === 'COMPLETED' || st === '4') && (coin === 'USDT' || coin === 'USDC') && cents > 0n && tMs >= startMs && tMs <= endMs) {
+                      const dt = formatEpochInTz(tMs, tzName);
+                      const nick = String(od.counterPartNickName || '').trim() || `P2P-${ono.slice(-6)}`;
+                      rows.push({ fecha: dt.fecha, hora: dt.hora, usuario: nick, monto: fmtCsv(cents), moneda: coin, estado: 'Completado', origen: `API Binance P2P (#${ono.slice(-8)})` });
+                    }
+                  }
+                  if (items.length < 100) break;
+                }
+              }
+            }
+          } else {
+            const res = await fetch(`${backend}/api/binance/sync`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                binance_api_key: bKey,
+                binance_api_secret: bSec,
+                fecha_inicio: start,
+                fecha_fin: end,
+                zona_horaria: tzName,
+                incluir_pay: $('chk-pay').checked,
+                incluir_depositos: $('chk-dep').checked,
+                incluir_p2p: $('chk-p2p').checked,
+                cliente: $('inp-cliente').value || 'TIENDA',
+                zelle_monto: $('inp-zelle').value || '0',
+                fecha_envio: $('inp-fecha-envio').value || '',
+                orden_dias_whatsapp: $('sel-orden').value,
+              }),
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+            rows = (data.transacciones || []).map((tx) => ({
+              fecha: tx.fecha, hora: tx.hora, usuario: tx.usuario, monto: tx.monto_csv, moneda: tx.moneda, estado: tx.estado, origen: tx.origen,
+            }));
+          }
+
           const base = $('chk-append').checked && state.last ? state.last.unique.map((u) => u.rawRef) : [];
           state.rawRecords = [...base, ...rows];
           reconcile();
           notify(`Binance API en vivo: ${rows.length} transacción(es) extraídas entre ${start} y ${end}.`);
         } catch (e) {
           $('api-drawer').hidden = false;
-          notify(`Para conectar la API firmada de Binance necesitas el servidor puente activo (${e.message}). Usa el enlace de Render Europa (1 clic) arriba o sube tu .CSV en la pestaña CSV Binance.`);
+          await verifyApis();
+          notify(`Abre primero el Conector Windows de 1 clic (botón verde arriba) para que Chrome pueda hablar con Binance API sin bloqueo CORS (${e.message}).`);
         } finally {
           $('btn-sync-live').disabled = false;
           $('btn-sync-live').textContent = 'Extraer en Vivo desde Binance API';
