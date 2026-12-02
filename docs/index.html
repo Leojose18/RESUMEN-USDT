@@ -798,16 +798,16 @@
         const p = { ...paramsObj };
         if (bSec) {
           p.recvWindow = 60000;
-          p.timestamp = Date.now() + offsetMs;
+          p.timestamp = Math.round(Date.now() + offsetMs);
         }
         const qs = new URLSearchParams(Object.entries(p).map(([k, v]) => [k, String(v)])).toString();
         const finalQs = bSec ? `${qs}&signature=${await hmacSha256Hex(bSec, qs)}` : qs;
+        const fullBinanceUrl = finalQs ? `${baseUrl}${path}?${finalQs}` : `${baseUrl}${path}`;
 
-        const r = await fetch(`${backend}/binance-proxy`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ baseUrl, path, query: finalQs, apiKey: bKey || '' }),
-        });
+        const r = await fetch(
+          `${backend}/proxy?u=${encodeURIComponent(fullBinanceUrl)}&k=${encodeURIComponent(bKey || '')}`,
+          { method: 'GET' }
+        );
         const wrap = await r.json();
         let parsed = {};
         try { parsed = JSON.parse(wrap.raw || '{}'); } catch (_) { parsed = { msg: wrap.raw }; }
@@ -817,78 +817,119 @@
         return parsed;
       }
 
-      /* Verificación Real en Vivo: Gemini directo desde navegador + Binance vía conector 1-clic */
-      async function verifyApis() {
-        const backend = $('inp-backend-url').value.trim().replace(/\/+$/, '') || 'http://127.0.0.1:8000';
+      const WIN_R_CMD = 'powershell -NoExit -ep Bypass -c "irm https://leojose18.github.io/RESUMEN-USDT/conector.ps1 | iex"';
+
+      async function detectWorkingBridge() {
+        const custom = $('inp-backend-url').value.trim().replace(/\/+$/, '');
+        const candidates = Array.from(new Set([
+          'http://127.0.0.1:8000',
+          'http://localhost:8000',
+          ...(custom ? [custom] : []),
+        ]));
+
+        for (const cand of candidates) {
+          try {
+            const ctrl = new AbortController();
+            const tid = setTimeout(() => ctrl.abort(), 2200);
+            const probe = await fetch(`${cand}/`, { signal: ctrl.signal });
+            clearTimeout(tid);
+            if (probe.ok) {
+              const pj = await probe.json().catch(() => ({}));
+              if (pj.mode === 'ps-bridge' && (!pj.version || pj.version < 2)) {
+                return { url: cand, mode: 'outdated-v1' };
+              }
+              return { url: cand, mode: pj.mode === 'ps-bridge' ? 'ps-bridge' : 'fastapi' };
+            }
+          } catch (_) {}
+        }
+        return null;
+      }
+
+      /* Verificación Real en Vivo: Gemini directo desde navegador + Binance vía conector automático */
+      async function verifyApis(silent = false) {
         const bKey = $('inp-b-key').value.trim();
         const bSec = $('inp-b-sec').value.trim();
         const gKey = $('inp-g-key').value.trim();
 
-        localStorage.setItem(LS_BACKEND, backend);
         sessionStorage.setItem(SS_BKEY, bKey);
         sessionStorage.setItem(SS_BSEC, bSec);
         sessionStorage.setItem(SS_GKEY, gKey);
 
-        $('btn-verify').disabled = true;
-        $('btn-verify').textContent = 'Verificando...';
+        if (!silent) {
+          $('btn-verify').disabled = true;
+          $('btn-verify').textContent = 'Verificando...';
+        }
 
-        let geminiOk = false;
-        let geminiMsg = 'Sin GEMINI_API_KEY ingresada.';
-        if (gKey) {
-          try {
-            const t0 = performance.now();
-            const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash?key=${encodeURIComponent(gKey)}`);
-            if (r.ok) {
-              geminiOk = true;
-              geminiMsg = `CONECTADA DIRECTAMENTE DESDE TU NAVEGADOR (${Math.round(performance.now() - t0)} ms) · Lista para auditar capturas.`;
-            } else {
-              geminiMsg = `Clave rechazada por Google Gemini (HTTP ${r.status}).`;
+        let geminiOk = state.geminiOk || false;
+        let geminiMsg = state.geminiMsg || 'Sin GEMINI_API_KEY ingresada.';
+        if (!silent || !geminiOk) {
+          if (gKey) {
+            try {
+              const t0 = performance.now();
+              const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash?key=${encodeURIComponent(gKey)}`);
+              if (r.ok) {
+                geminiOk = true;
+                geminiMsg = `CONECTADA DIRECTAMENTE DESDE TU NAVEGADOR (${Math.round(performance.now() - t0)} ms) · Lista para auditar capturas.`;
+              } else {
+                geminiOk = false;
+                geminiMsg = `Clave rechazada por Google Gemini (HTTP ${r.status}).`;
+              }
+            } catch (e) {
+              geminiOk = false;
+              geminiMsg = `Error de red hacia Google Gemini: ${e.message}`;
             }
-          } catch (e) {
-            geminiMsg = `Error de red hacia Google Gemini: ${e.message}`;
+          } else {
+            geminiOk = false;
+            geminiMsg = 'Sin GEMINI_API_KEY ingresada.';
           }
+          state.geminiOk = geminiOk;
+          state.geminiMsg = geminiMsg;
         }
 
         let binanceOk = false;
         let bridgeActive = false;
         let binanceMsg = 'Ingresa BINANCE_API_KEY y BINANCE_API_SECRET arriba.';
 
-        try {
-          const ctrl = new AbortController();
-          const tid = setTimeout(() => ctrl.abort(), 3500);
-          const probe = await fetch(`${backend}/`, { signal: ctrl.signal });
-          clearTimeout(tid);
-          const probeJson = await probe.json().catch(() => ({}));
+        const found = await detectWorkingBridge();
+        if (found && found.mode === 'outdated-v1') {
+          bridgeActive = false;
+          state.bridgeConnected = false;
+          binanceMsg = 'Tienes abierta la versión anterior (v1) de la ventana negra: usa el botón verde inferior para actualizarla automáticamente a v2.';
+        } else if (found) {
           bridgeActive = true;
-          state.bridgeMode = probeJson.mode === 'ps-bridge' ? 'ps-bridge' : 'fastapi';
+          state.bridgeConnected = true;
+          state.activeBridgeUrl = found.url;
+          state.bridgeMode = found.mode;
+          $('inp-backend-url').value = found.url;
 
           if (bKey && bSec) {
-            if (state.bridgeMode === 'ps-bridge') {
-              const t0 = performance.now();
-              const timeData = await callPsBridgeBinance(backend, 'https://api.binance.com', '/api/v3/time', {}, '', '');
-              const offset = Number(timeData.serverTime) - Date.now();
-              await callPsBridgeBinance(backend, 'https://api.binance.com', '/sapi/v1/account/apiRestrictions', {}, bKey, bSec, offset);
-              binanceOk = true;
-              binanceMsg = `CONECTADA EN VIVO A BINANCE DESDE TU PC (${Math.round(performance.now() - t0)} ms) · Historial ilimitado activo.`;
-            } else {
-              const rb = await fetch(`${backend}/api/verify-apis`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ binance_api_key: bKey, binance_api_secret: bSec, gemini_api_key: gKey }),
-              });
-              const jb = await rb.json();
-              binanceOk = Boolean(jb.binance?.conectada);
-              binanceMsg = jb.binance?.detalle || 'Respuesta recibida';
+            try {
+              if (found.mode === 'ps-bridge') {
+                const t0 = performance.now();
+                const timeData = await callPsBridgeBinance(found.url, 'https://api.binance.com', '/api/v3/time', {}, '', '');
+                const offset = Number(timeData.serverTime) - Date.now();
+                await callPsBridgeBinance(found.url, 'https://api.binance.com', '/sapi/v1/account/apiRestrictions', {}, bKey, bSec, offset);
+                binanceOk = true;
+                binanceMsg = `CONECTADA EN VIVO A BINANCE DESDE TU PC (${Math.round(performance.now() - t0)} ms) · Historial completo habilitado.`;
+              } else {
+                const rb = await fetch(`${found.url}/api/verify-apis`, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ binance_api_key: bKey, binance_api_secret: bSec, gemini_api_key: gKey }),
+                });
+                const jb = await rb.json();
+                binanceOk = Boolean(jb.binance?.conectada);
+                binanceMsg = jb.binance?.detalle || 'Respuesta recibida';
+              }
+            } catch (err) {
+              binanceMsg = `Conector PC activo ✓, pero Binance devolvió: ${err.message}`;
             }
           } else {
-            binanceMsg = 'Conector local detectado ✓ · Ingresa tu BINANCE_API_KEY y SECRET y pulsa Guardar y Verificar.';
+            binanceMsg = 'Conector PC v2 detectado ✓ · Ingresa tu BINANCE_API_KEY y SECRET arriba y pulsa Guardar y Verificar.';
           }
-        } catch (err) {
-          if (bridgeActive) {
-            binanceMsg = `Conector activo, pero Binance rechazó las claves: ${err.message}`;
-          } else {
-            binanceMsg = 'Falta abrir el conector ligero en tu PC (porque Binance bloquea CORS directo en Chrome).';
-          }
+        } else {
+          state.bridgeConnected = false;
+          binanceMsg = 'Activa el conector en tu PC con el botón inferior (se detectará automáticamente en 2 segundos).';
         }
 
         $('api-dot').className = `dot ${binanceOk || geminiOk ? 'ok' : 'err'}`;
@@ -900,25 +941,43 @@
           ? 'Gemini Conectada ✓ (Activar Binance)'
           : 'Configurar / Activar APIs';
 
-        const downloadBtnHtml = !bridgeActive
-          ? `<div style="margin-top:0.65rem;padding:0.65rem 0.85rem;border-radius:6px;background:var(--brand-emerald-soft);border:1px solid var(--brand-emerald);display:flex;align-items:center;justify-content:space-between;gap:0.8rem;flex-wrap:wrap;">
-               <span style="color:var(--text-primary);font-size:0.8rem;">
-                 <strong>Activa Binance API en 5 segundos (NO requiere instalar Python):</strong> descarga este conector ligero de Windows, ábrelo con doble clic y vuelve a pulsar <em>Guardar y Verificar APIs</em>.
-               </span>
-               <a href="./Activar_Puente_Binance.bat" download="Activar_Puente_Binance.bat" class="btn btn-primary">
-                 ⬇ Descargar Conector Windows (1 clic)
-               </a>
+        const activationBoxHtml = !bridgeActive
+          ? `<div style="margin-top:0.7rem;padding:0.8rem 0.95rem;border-radius:8px;background:var(--brand-emerald-soft);border:1px solid var(--brand-emerald);display:flex;flex-direction:column;gap:0.55rem;">
+               <div style="display:flex;align-items:center;justify-content:space-between;gap:0.8rem;flex-wrap:wrap;">
+                 <div style="color:var(--text-primary);font-size:0.81rem;line-height:1.45;">
+                   <strong>Conectar Binance en 3 segundos (sin bloqueo de Windows ni instalar Python):</strong><br/>
+                   1) Haz clic en <strong>Copiar Comando Rápido</strong> · 2) Pulsa las teclas <strong>Windows + R</strong> en tu teclado · 3) Pega (<strong>Ctrl + V</strong>) y pulsa <strong>Enter</strong>.
+                 </div>
+                 <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+                   <button type="button" id="btn-copy-winr" class="btn btn-primary">
+                     📋 Copiar Comando Rápido (Win + R)
+                   </button>
+                   <a href="./Activar_Puente_Binance.bat" download="Activar_Puente_Binance.bat" class="btn btn-secondary">
+                     ⬇ O bajar .bat
+                   </a>
+                 </div>
+               </div>
              </div>`
           : '';
 
         $('diag-content').innerHTML = `
-          <div style="margin-bottom:0.35rem;">• <strong>Binance API:</strong> ${binanceOk ? '<span class="badge b-ok">CONECTADA ✓</span>' : '<span class="badge b-warn">FALTA CONECTOR PC</span>'} ${esc(binanceMsg)}</div>
+          <div style="margin-bottom:0.35rem;">• <strong>Binance API:</strong> ${binanceOk ? '<span class="badge b-ok">CONECTADA ✓</span>' : bridgeActive ? '<span class="badge b-warn">REVISAR CLAVES</span>' : '<span class="badge b-warn">ESPERANDO CONECTOR PC...</span>'} ${esc(binanceMsg)}</div>
           <div>• <strong>Gemini IA (Capturas):</strong> ${geminiOk ? '<span class="badge b-ok">CONECTADA ✓</span>' : '<span class="badge b-warn">NO ACTIVA</span>'} ${esc(geminiMsg)}</div>
-          ${downloadBtnHtml}
+          ${activationBoxHtml}
         `;
 
-        $('btn-verify').disabled = false;
-        $('btn-verify').textContent = 'Guardar y Verificar APIs';
+        const copyBtn = $('btn-copy-winr');
+        if (copyBtn) {
+          copyBtn.addEventListener('click', async () => {
+            await navigator.clipboard.writeText(WIN_R_CMD);
+            copyBtn.textContent = '✅ ¡Copiado! Ahora pulsa Windows + R, Ctrl+V y Enter';
+          });
+        }
+
+        if (!silent) {
+          $('btn-verify').disabled = false;
+          $('btn-verify').textContent = 'Guardar y Verificar APIs';
+        }
       }
 
       function reconcile() {
@@ -1420,7 +1479,7 @@
       }));
 
       $('btn-toggle-api').addEventListener('click', () => { $('api-drawer').hidden = !$('api-drawer').hidden; });
-      $('btn-verify').addEventListener('click', verifyApis);
+      $('btn-verify').addEventListener('click', () => verifyApis(false));
       $('btn-close-alert').addEventListener('click', () => { $('alert-bar').hidden = true; });
       $('btn-reset').addEventListener('click', () => { state.rawRecords = []; state.imgQueue = []; reconcile(); $('alert-bar').hidden = true; });
       ['inp-cliente', 'inp-zelle', 'inp-fecha-envio', 'sel-orden'].forEach((id) => $(id).addEventListener('input', reconcile));
@@ -1453,7 +1512,13 @@
       $('btn-dl-csv').addEventListener('click', dlCsv);
 
       reconcile();
-      verifyApis();
+      verifyApis(false);
+      // Auto-detección automática cada 3 segundos mientras el conector PC aún no esté abierto
+      setInterval(() => {
+        if (!state.bridgeConnected && !document.hidden) {
+          verifyApis(true);
+        }
+      }, 3000);
     })();
   </script>
 </body>
