@@ -817,20 +817,18 @@
         return parsed;
       }
 
-      const WIN_R_CMD = 'powershell -NoExit -ep Bypass -c "irm https://leojose18.github.io/RESUMEN-USDT/conector.ps1 | iex"';
-
       async function detectWorkingBridge() {
         const custom = $('inp-backend-url').value.trim().replace(/\/+$/, '');
         const candidates = Array.from(new Set([
+          ...(custom && custom !== 'http://127.0.0.1:8000' ? [custom] : []),
           'http://127.0.0.1:8000',
           'http://localhost:8000',
-          ...(custom ? [custom] : []),
         ]));
 
         for (const cand of candidates) {
           try {
             const ctrl = new AbortController();
-            const tid = setTimeout(() => ctrl.abort(), 2200);
+            const tid = setTimeout(() => ctrl.abort(), 2500);
             const probe = await fetch(`${cand}/`, { signal: ctrl.signal });
             clearTimeout(tid);
             if (probe.ok) {
@@ -845,8 +843,10 @@
         return null;
       }
 
-      /* Verificación Real en Vivo: Gemini directo desde navegador + Binance vía conector automático */
+      /* Verificación Real en Vivo: Gemini directo desde navegador + Binance vía nube 24/7 o conector local */
       async function verifyApis(silent = false) {
+        const customUrl = $('inp-backend-url').value.trim().replace(/\/+$/, '');
+        if (customUrl) localStorage.setItem(LS_BACKEND, customUrl);
         const bKey = $('inp-b-key').value.trim();
         const bSec = $('inp-b-sec').value.trim();
         const gKey = $('inp-g-key').value.trim();
@@ -894,7 +894,7 @@
         if (found && found.mode === 'outdated-v1') {
           bridgeActive = false;
           state.bridgeConnected = false;
-          binanceMsg = 'Tienes abierta la versión anterior (v1) de la ventana negra: usa el botón verde inferior para actualizarla automáticamente a v2.';
+          binanceMsg = 'Tienes abierta la versión v1 anterior: descarga y abre el Conector v2 (.bat) abajo una vez para actualizarla.';
         } else if (found) {
           bridgeActive = true;
           state.bridgeConnected = true;
@@ -910,7 +910,7 @@
                 const offset = Number(timeData.serverTime) - Date.now();
                 await callPsBridgeBinance(found.url, 'https://api.binance.com', '/sapi/v1/account/apiRestrictions', {}, bKey, bSec, offset);
                 binanceOk = true;
-                binanceMsg = `CONECTADA EN VIVO A BINANCE DESDE TU PC (${Math.round(performance.now() - t0)} ms) · Historial completo habilitado.`;
+                binanceMsg = `CONECTADA EN VIVO A BINANCE (${Math.round(performance.now() - t0)} ms) · Historial completo habilitado.`;
               } else {
                 const rb = await fetch(`${found.url}/api/verify-apis`, {
                   method: 'POST',
@@ -922,14 +922,14 @@
                 binanceMsg = jb.binance?.detalle || 'Respuesta recibida';
               }
             } catch (err) {
-              binanceMsg = `Conector PC activo ✓, pero Binance devolvió: ${err.message}`;
+              binanceMsg = `Conector activo ✓, pero Binance devolvió: ${err.message}`;
             }
           } else {
-            binanceMsg = 'Conector PC v2 detectado ✓ · Ingresa tu BINANCE_API_KEY y SECRET arriba y pulsa Guardar y Verificar.';
+            binanceMsg = 'Conector v2 activo ✓ · Ingresa tu BINANCE_API_KEY y SECRET arriba y pulsa Guardar y Verificar.';
           }
         } else {
           state.bridgeConnected = false;
-          binanceMsg = 'Activa el conector en tu PC con el botón inferior (se detectará automáticamente en 2 segundos).';
+          binanceMsg = 'Elige desplegar en la nube 24/7 (una sola vez) o abrir el conector local v2 (.bat).';
         }
 
         $('api-dot').className = `dot ${binanceOk || geminiOk ? 'ok' : 'err'}`;
@@ -942,37 +942,28 @@
           : 'Configurar / Activar APIs';
 
         const activationBoxHtml = !bridgeActive
-          ? `<div style="margin-top:0.7rem;padding:0.8rem 0.95rem;border-radius:8px;background:var(--brand-emerald-soft);border:1px solid var(--brand-emerald);display:flex;flex-direction:column;gap:0.55rem;">
-               <div style="display:flex;align-items:center;justify-content:space-between;gap:0.8rem;flex-wrap:wrap;">
-                 <div style="color:var(--text-primary);font-size:0.81rem;line-height:1.45;">
-                   <strong>Conectar Binance en 3 segundos (sin bloqueo de Windows ni instalar Python):</strong><br/>
-                   1) Haz clic en <strong>Copiar Comando Rápido</strong> · 2) Pulsa las teclas <strong>Windows + R</strong> en tu teclado · 3) Pega (<strong>Ctrl + V</strong>) y pulsa <strong>Enter</strong>.
-                 </div>
-                 <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
-                   <button type="button" id="btn-copy-winr" class="btn btn-primary">
-                     📋 Copiar Comando Rápido (Win + R)
-                   </button>
-                   <a href="./Activar_Puente_Binance.bat" download="Activar_Puente_Binance.bat" class="btn btn-secondary">
-                     ⬇ O bajar .bat
-                   </a>
-                 </div>
+          ? `<div style="margin-top:0.7rem;padding:0.8rem 0.95rem;border-radius:8px;background:var(--brand-emerald-soft);border:1px solid var(--brand-emerald);display:flex;align-items:center;justify-content:space-between;gap:0.8rem;flex-wrap:wrap;">
+               <div style="color:var(--text-primary);font-size:0.81rem;line-height:1.45;">
+                 <strong>Elige cómo conectar Binance API:</strong><br/>
+                 • <strong>Opción Nube 24/7 (Sin abrir nada en tu PC nunca):</strong> despliega gratis en Render Europa una sola vez.<br/>
+                 • <strong>Opción Local PC:</strong> descarga y abre el Conector Local v2 (<code class="mono">.bat</code>).
+               </div>
+               <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+                 <a href="https://render.com/deploy?repo=https://github.com/Leojose18/RESUMEN-USDT" target="_blank" rel="noopener" class="btn btn-primary">
+                   ☁️ Activar en Nube 24/7 (Render Europa)
+                 </a>
+                 <a href="./Activar_Puente_Binance.bat" download="Activar_Puente_Binance.bat" class="btn btn-secondary">
+                   ⬇ Conector Local v2 (.bat)
+                 </a>
                </div>
              </div>`
           : '';
 
         $('diag-content').innerHTML = `
-          <div style="margin-bottom:0.35rem;">• <strong>Binance API:</strong> ${binanceOk ? '<span class="badge b-ok">CONECTADA ✓</span>' : bridgeActive ? '<span class="badge b-warn">REVISAR CLAVES</span>' : '<span class="badge b-warn">ESPERANDO CONECTOR PC...</span>'} ${esc(binanceMsg)}</div>
+          <div style="margin-bottom:0.35rem;">• <strong>Binance API:</strong> ${binanceOk ? '<span class="badge b-ok">CONECTADA ✓</span>' : bridgeActive ? '<span class="badge b-warn">REVISAR CLAVES</span>' : '<span class="badge b-warn">PENDIENTE CONECTOR</span>'} ${esc(binanceMsg)}</div>
           <div>• <strong>Gemini IA (Capturas):</strong> ${geminiOk ? '<span class="badge b-ok">CONECTADA ✓</span>' : '<span class="badge b-warn">NO ACTIVA</span>'} ${esc(geminiMsg)}</div>
           ${activationBoxHtml}
         `;
-
-        const copyBtn = $('btn-copy-winr');
-        if (copyBtn) {
-          copyBtn.addEventListener('click', async () => {
-            await navigator.clipboard.writeText(WIN_R_CMD);
-            copyBtn.textContent = '✅ ¡Copiado! Ahora pulsa Windows + R, Ctrl+V y Enter';
-          });
-        }
 
         if (!silent) {
           $('btn-verify').disabled = false;
