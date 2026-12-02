@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RECONCILIADOR USDT BINANCE | API de Binance &amp; Auditoría de Recepciones</title>
+  <meta
+    name="description"
+    content="RECONCILIADOR USDT BINANCE: conexión directa a la API de Binance por período seleccionado y extracción de capturas con IA, desduplicación estricta y cálculo exacto Decimal (1,90%)."
+  />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/static/css/styles.css" />
+</head>
+<body>
+  <!-- Encabezado Superior -->
+  <header class="top-header">
+    <div class="header-inner">
+      <div class="brand-group">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2L2 7l10 5 10-5-10-5z"></path>
+            <path d="M2 17l10 5 10-5"></path>
+            <path d="M2 12l10 5 10-5"></path>
+          </svg>
+        </div>
+        <div class="brand-titles">
+          <h1>RECONCILIADOR USDT BINANCE</h1>
+          <p class="brand-subtitle">
+            Conexión directa API de Binance por período + Capturas IA · Precisión Python Decimal (1,90%)
+          </p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button type="button" id="btn-toggle-api" class="api-status-badge" title="Configurar llaves de API de Binance y Gemini">
+          <span id="api-status-dot" class="status-dot"></span>
+          <span id="api-status-text">Configurar APIs (Binance / Gemini)</span>
+        </button>
+
+        <button type="button" id="btn-load-demo" class="btn btn-secondary" title="Cargar demostración inmediata">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="5 3 19 12 5 21 5 3"></polygon>
+          </svg>
+          Cargar Demo
+        </button>
+
+        <button type="button" id="btn-reset-session" class="btn btn-ghost" title="Limpiar toda la auditoría en pantalla">
+          Reiniciar
+        </button>
+      </div>
+    </div>
+
+    <!-- Panel desplegable de Credenciales Binance API + Gemini API -->
+    <section id="api-config-drawer" class="api-drawer" hidden aria-label="Configuración de APIs">
+      <div class="api-config-grid">
+        <div>
+          <label for="input-binance-key" class="field-label">BINANCE_API_KEY (Solo Lectura)</label>
+          <input
+            type="password"
+            id="input-binance-key"
+            class="input-control mono"
+            placeholder="Clave API de lectura de Binance..."
+            autocomplete="off"
+          />
+          <span class="field-hint">Habilita únicamente "Lectura" (Enable Reading) en tu cuenta Binance.</span>
+        </div>
+
+        <div>
+          <label for="input-binance-secret" class="field-label">BINANCE_API_SECRET</label>
+          <input
+            type="password"
+            id="input-binance-secret"
+            class="input-control mono"
+            placeholder="Secret Key para firma HMAC-SHA256..."
+            autocomplete="off"
+          />
+          <span id="binance-env-hint" class="field-hint">Se firma en el backend Python; nunca expone retiros.</span>
+        </div>
+
+        <div>
+          <label for="input-api-key" class="field-label">GEMINI_API_KEY (Para Capturas)</label>
+          <input
+            type="password"
+            id="input-api-key"
+            class="input-control mono"
+            placeholder="AIzaSy... (lectura de imágenes .jpg/.png)"
+            autocomplete="off"
+          />
+          <span id="api-env-hint" class="field-hint">Opcional si solo extraes desde la API de Binance.</span>
+        </div>
+
+        <div>
+          <label for="select-gemini-model" class="field-label">Modelo Gemini IA</label>
+          <div style="display: flex; gap: 0.5rem;">
+            <select id="select-gemini-model" class="select-control">
+              <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+              <option value="gemini-2.5-pro">gemini-2.5-pro</option>
+            </select>
+            <button type="button" id="btn-save-api-key" class="btn btn-navy">Guardar y Verificar</button>
+          </div>
+        </div>
+      </div>
+      <div id="api-verify-results" style="max-width: 1440px; margin: 0 auto; padding: 0 1.5rem 0.9rem;" hidden></div>
+    </section>
+  </header>
+
+  <!-- Espacio de Trabajo Principal -->
+  <main class="workspace-container">
+    <!-- Columna Izquierda: Origen de Datos (API Binance + Capturas) y Parámetros -->
+    <aside class="sidebar-stack" aria-label="Origen de transacciones y parámetros de liquidación">
+      <!-- Panel 1: Selector Dual (API de Binance por Período | Capturas / Facturas) -->
+      <section class="panel">
+        <div class="panel-header">
+          <h2 class="panel-title">1. Origen de Transacciones</h2>
+          <span id="source-mode-badge" class="badge badge-usdt">API Binance</span>
+        </div>
+
+        <div class="panel-body">
+          <!-- Conmutador de modo -->
+          <div class="source-segmented" role="tablist" aria-label="Método de ingreso">
+            <button
+              type="button"
+              id="btn-mode-binance"
+              class="source-seg-btn active"
+              data-source-mode="binance"
+            >
+              API de Binance
+            </button>
+            <button
+              type="button"
+              id="btn-mode-captures"
+              class="source-seg-btn"
+              data-source-mode="captures"
+            >
+              Capturas / Facturas
+            </button>
+          </div>
+
+          <!-- MODO A: CONEXIÓN DIRECTA API DE BINANCE POR PERÍODO -->
+          <div id="source-pane-binance" class="params-grid">
+            <div>
+              <span class="field-label">Atajos de Período (Hasta 18 meses de historial)</span>
+              <div class="preset-chips">
+                <button type="button" class="preset-chip" data-preset="today">Hoy</button>
+                <button type="button" class="preset-chip" data-preset="7d">7 días</button>
+                <button type="button" class="preset-chip" data-preset="30d">30 días</button>
+                <button type="button" class="preset-chip" data-preset="90d">90 días</button>
+                <button type="button" class="preset-chip" data-preset="month">Mes actual</button>
+              </div>
+            </div>
+
+            <div class="params-row-2">
+              <div>
+                <label for="input-period-start" class="field-label">Fecha Desde</label>
+                <input type="date" id="input-period-start" class="input-control mono" />
+              </div>
+              <div>
+                <label for="input-period-end" class="field-label">Fecha Hasta</label>
+                <input type="date" id="input-period-end" class="input-control mono" />
+              </div>
+            </div>
+
+            <div>
+              <label for="select-timezone" class="field-label">Zona Horaria del Corte</label>
+              <select id="select-timezone" class="select-control">
+                <option value="America/Caracas" selected>Venezuela (UTC-4 · Caracas)</option>
+                <option value="America/Panama">Panamá (UTC-5 · Panamá)</option>
+                <option value="UTC">UTC (00:00)</option>
+              </select>
+            </div>
+
+            <div>
+              <span class="field-label">Canales a Extraer (USDT y USDC)</span>
+              <div class="channel-checks">
+                <label class="append-toggle" for="check-binance-pay" style="margin: 0;">
+                  <input type="checkbox" id="check-binance-pay" checked />
+                  <span>Binance Pay y Transferencias Internas</span>
+                </label>
+                <label class="append-toggle" for="check-binance-deposits" style="margin: 0;">
+                  <input type="checkbox" id="check-binance-deposits" checked />
+                  <span>Depósitos en Red (TRC20, BEP20, ERC20)</span>
+                </label>
+                <label class="append-toggle" for="check-binance-p2p" style="margin: 0;">
+                  <input type="checkbox" id="check-binance-p2p" checked />
+                  <span>Compras P2P / C2C Completadas</span>
+                </label>
+              </div>
+            </div>
+
+            <button type="button" id="btn-sync-binance" class="btn btn-primary btn-block">
+              <span id="sync-binance-spinner" class="spinner" hidden></span>
+              <span id="sync-binance-label">Extraer Período Real desde Binance API</span>
+            </button>
+
+            <button type="button" id="btn-demo-binance-period" class="btn btn-secondary btn-block">
+              Simular Período con Datos [DEMO]
+            </button>
+          </div>
+
+          <!-- MODO B: CARGA DE CAPTURAS / FACTURAS (.jpg, .png) -->
+          <div id="source-pane-captures" hidden>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+              <span class="field-label" style="margin: 0;">Lote de Capturas o Comprobantes</span>
+              <span id="queue-badge" class="tab-count-pill">0 imágenes</span>
+            </div>
+
+            <div id="dropzone-area" class="dropzone" tabindex="0" role="button" aria-label="Arrastrar y soltar capturas de pantalla de Binance Pay">
+              <input
+                type="file"
+                id="input-file-batch"
+                accept=".jpg,.jpeg,.png,image/jpeg,image/png"
+                multiple
+                hidden
+              />
+              <div class="dropzone-icon" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="17 8 12 3 7 8"></polyline>
+                  <line x1="12" y1="3" x2="12" y2="15"></line>
+                </svg>
+              </div>
+              <p class="dropzone-title">Arrastra tus capturas o facturas aquí</p>
+              <p class="dropzone-sub">Soporta múltiples archivos simultáneos (.jpg, .png)</p>
+            </div>
+
+            <div id="queue-container" hidden>
+              <div class="queue-toolbar">
+                <span id="queue-summary-label">Archivos en cola</span>
+                <button type="button" id="btn-clear-queue" class="btn btn-ghost">Vaciar cola</button>
+              </div>
+              <ul id="file-queue-list" class="file-queue-list"></ul>
+            </div>
+
+            <button type="button" id="btn-process-batch" class="btn btn-primary btn-block" style="margin-top: 0.85rem;" disabled>
+              <span id="process-btn-spinner" class="spinner" hidden></span>
+              <span id="process-btn-label">Auditar Capturas con IA</span>
+            </button>
+          </div>
+
+          <label class="append-toggle" for="check-append-batch" style="margin-top: 0.9rem; margin-bottom: 0;">
+            <input type="checkbox" id="check-append-batch" checked />
+            <span>Acumular y desduplicar sobre el lote actual</span>
+          </label>
+        </div>
+      </section>
+
+      <!-- Panel 2: Parámetros Editables -->
+      <section class="panel">
+        <div class="panel-header">
+          <h2 class="panel-title">2. Parámetros del Reporte</h2>
+          <span class="badge badge-ok">1,90% fijo</span>
+        </div>
+        <div class="panel-body params-grid">
+          <div>
+            <label for="input-cliente" class="field-label">Cliente / Tienda</label>
+            <input
+              type="text"
+              id="input-cliente"
+              class="input-control"
+              value="TIENDA"
+              placeholder="Ej. TIENDA CENTRAL"
+            />
+            <span class="field-hint">Encabezado en WhatsApp: _(CLIENTE: TIENDA):_</span>
+          </div>
+
+          <div class="params-row-2">
+            <div>
+              <label for="input-zelle" class="field-label">Monto Zelle ($)</label>
+              <input
+                type="text"
+                id="input-zelle"
+                class="input-control mono"
+                value="0,00"
+                inputmode="decimal"
+                placeholder="0,00"
+              />
+            </div>
+
+            <div>
+              <label for="input-fecha-envio" class="field-label">Fecha de Envío</label>
+              <input type="date" id="input-fecha-envio" class="input-control mono" />
+            </div>
+          </div>
+
+          <div>
+            <label for="select-orden-dias" class="field-label">Orden de días en WhatsApp</label>
+            <select id="select-orden-dias" class="select-control">
+              <option value="desc" selected>Más reciente arriba (Descendente)</option>
+              <option value="asc">Cronológico (Más antiguo arriba)</option>
+            </select>
+            <span class="field-hint">Cualquier ajuste recalcula en Python con ROUND_HALF_UP al instante.</span>
+          </div>
+        </div>
+      </section>
+    </aside>
+
+    <!-- Columna Derecha: KPIs y Pestañas de Salida -->
+    <section class="results-stack" aria-label="Resultados de reconciliación">
+      <!-- Banner de alertas o errores -->
+      <div id="alert-banner" class="alert-banner" role="alert" hidden>
+        <div id="alert-banner-content"></div>
+        <button type="button" id="btn-close-alert" class="btn btn-ghost" aria-label="Cerrar aviso">✕</button>
+      </div>
+
+      <!-- Tarjetas KPI Superiores -->
+      <div class="kpi-strip">
+        <article class="kpi-tile">
+          <span class="kpi-label">Total Recibido (Bruto)</span>
+          <div id="kpi-total-recibido" class="kpi-value">0,00 $</div>
+          <span id="kpi-sub-recibido" class="kpi-sub">0 pagos válidos</span>
+        </article>
+
+        <article class="kpi-tile">
+          <span class="kpi-label">Total Comisión 1,90%</span>
+          <div id="kpi-total-comision" class="kpi-value">0,00 $</div>
+          <span class="kpi-sub">Decimal · ROUND_HALF_UP</span>
+        </article>
+
+        <article class="kpi-tile highlight-net">
+          <span class="kpi-label">Total Neto a Enviar</span>
+          <div id="kpi-total-neto" class="kpi-value">0,00 $</div>
+          <span id="kpi-sub-neto" class="kpi-sub">Banesco Panamá: 0,00 $</span>
+        </article>
+
+        <article id="kpi-tile-duplicados" class="kpi-tile">
+          <span class="kpi-label">Duplicados Omitidos</span>
+          <div id="kpi-duplicados" class="kpi-value">0</div>
+          <span id="kpi-sub-duplicados" class="kpi-sub">Clave (fecha, hora, usuario, monto)</span>
+        </article>
+      </div>
+
+      <!-- Contenedor Principal de Pestañas -->
+      <div class="panel">
+        <div class="tabs-header">
+          <nav class="tabs-nav" role="tablist" aria-label="Vistas de salida del reconciliador">
+            <button
+              type="button"
+              id="tab-btn-whatsapp"
+              class="tab-btn active"
+              role="tab"
+              aria-selected="true"
+              aria-controls="tab-pane-whatsapp"
+              data-tab="whatsapp"
+            >
+              Pestaña 1 · Formato WhatsApp
+            </button>
+            <button
+              type="button"
+              id="tab-btn-auditoria"
+              class="tab-btn"
+              role="tab"
+              aria-selected="false"
+              aria-controls="tab-pane-auditoria"
+              data-tab="auditoria"
+            >
+              Pestaña 2 · Reporte y Auditoría
+              <span id="pill-tx-count" class="tab-count-pill">0</span>
+            </button>
+            <button
+              type="button"
+              id="tab-btn-csv"
+              class="tab-btn"
+              role="tab"
+              aria-selected="false"
+              aria-controls="tab-pane-csv"
+              data-tab="csv"
+            >
+              Exportación CSV &amp; Origen
+            </button>
+          </nav>
+
+          <div>
+            <button type="button" id="btn-export-csv-top" class="btn btn-secondary" disabled>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="7 10 12 15 17 10"></polyline>
+                <line x1="12" y1="15" x2="12" y2="3"></line>
+              </svg>
+              Descargar CSV (Excel / Sheets)
+            </button>
+          </div>
+        </div>
+
+        <!-- Estado vacío cuando aún no hay registros -->
+        <div id="empty-workspace-state" class="empty-state">
+          <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2L2 7l10 5 10-5-10-5z"></path>
+            <path d="M2 17l10 5 10-5"></path>
+            <path d="M2 12l10 5 10-5"></path>
+          </svg>
+          <h3>Sin transacciones extraídas todavía</h3>
+          <p>
+            Selecciona un rango de fechas en <strong>API de Binance</strong> para descargar automáticamente todas las recepciones USDT/USDC del período, adjunta capturas/facturas, o prueba con el lote demostrativo.
+          </p>
+          <button type="button" id="btn-empty-demo" class="btn btn-primary">
+            Probar Extracción Demo (24.380,99 $)
+          </button>
+        </div>
+
+        <!-- PESTAÑA 1: FORMATO WHATSAPP -->
+        <div id="tab-pane-whatsapp" class="tab-pane" role="tabpanel" aria-labelledby="tab-btn-whatsapp" hidden>
+          <div class="whatsapp-split">
+            <div class="code-card">
+              <div class="code-card-bar">
+                <span class="code-card-label">Texto exacto listo para pegar</span>
+                <button type="button" id="btn-copy-whatsapp" class="btn btn-primary">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                  </svg>
+                  <span id="copy-whatsapp-label">Copiar</span>
+                </button>
+              </div>
+              <textarea
+                id="textarea-whatsapp"
+                class="whatsapp-raw-textarea"
+                readonly
+                aria-label="Mensaje en formato WhatsApp"
+              ></textarea>
+            </div>
+
+            <div class="wa-chat-mockup">
+              <div>
+                <div class="wa-chat-caption">Vista previa renderizada en WhatsApp</div>
+                <div class="wa-bubble">
+                  <div id="wa-rendered-preview"></div>
+                  <div class="wa-bubble-meta">
+                    <span id="wa-preview-date"></span>
+                    <span>✓✓</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="settlement-mini-box">
+                <div class="settlement-row">
+                  <span>Total Recibido (Binance):</span>
+                  <strong id="mini-recibido" class="num-tabular">0,00 $</strong>
+                </div>
+                <div class="settlement-row">
+                  <span>Comisión aplicada (1,90%):</span>
+                  <span id="mini-comision" class="num-tabular">-0,00 $</span>
+                </div>
+                <div class="settlement-row">
+                  <span>• Banesco Panamá:</span>
+                  <span id="mini-banesco" class="num-tabular">0,00 $</span>
+                </div>
+                <div class="settlement-row">
+                  <span>• Zelle:</span>
+                  <span id="mini-zelle" class="num-tabular">0,00 $</span>
+                </div>
+                <div class="settlement-row total">
+                  <span>Total Neto Enviado:</span>
+                  <span id="mini-enviado" class="num-tabular">0,00 $</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- PESTAÑA 2: REPORTE DIARIO Y TABLA DE AUDITORÍA -->
+        <div id="tab-pane-auditoria" class="tab-pane" role="tabpanel" aria-labelledby="tab-btn-auditoria" hidden>
+          <!-- Consolidado por Día -->
+          <div class="section-block">
+            <div class="section-heading-bar">
+              <h3 class="section-subtitle">Consolidado por Día (Formato Regional)</h3>
+              <span id="days-count-label" class="field-hint" style="margin: 0;">0 jornadas consolidadas</span>
+            </div>
+            <div class="table-scroll">
+              <table class="data-table" id="table-daily-summary">
+                <thead>
+                  <tr>
+                    <th>Día (DD-MM-AA)</th>
+                    <th>Fecha ISO</th>
+                    <th class="text-center">Pagos</th>
+                    <th class="text-right">Bruto Recibido</th>
+                    <th class="text-right">Comisión 1,90%</th>
+                    <th class="text-right">Neto del Día</th>
+                  </tr>
+                </thead>
+                <tbody id="tbody-daily-summary"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Detalle de Transacciones Únicas -->
+          <div class="section-block">
+            <div class="section-heading-bar">
+              <h3 class="section-subtitle">Detalle de Transacciones Auditadas (Orden Descendente)</h3>
+              <div class="audit-toolbar-controls">
+                <input
+                  type="search"
+                  id="input-filter-table"
+                  class="input-control search-input"
+                  placeholder="Filtrar por usuario, fecha, moneda o monto..."
+                />
+                <button type="button" id="btn-toggle-manual-row" class="btn btn-secondary">
+                  + Fila Manual
+                </button>
+              </div>
+            </div>
+
+            <!-- Formulario colapsable para añadir fila manual si el auditor lo requiere -->
+            <form id="form-manual-row" class="manual-entry-box" hidden>
+              <div class="manual-grid">
+                <div>
+                  <label for="manual-fecha" class="field-label">Fecha</label>
+                  <input type="date" id="manual-fecha" class="input-control mono" required />
+                </div>
+                <div>
+                  <label for="manual-hora" class="field-label">Hora o N/D</label>
+                  <input type="text" id="manual-hora" class="input-control mono" placeholder="14:30:00 o N/D" value="N/D" required />
+                </div>
+                <div>
+                  <label for="manual-usuario" class="field-label">Usuario Remitente</label>
+                  <input type="text" id="manual-usuario" class="input-control" placeholder="Alias en Binance Pay" required />
+                </div>
+                <div>
+                  <label for="manual-monto" class="field-label">Monto Recibido</label>
+                  <input type="text" id="manual-monto" class="input-control mono" placeholder="1250,00" required />
+                </div>
+                <div>
+                  <label for="manual-moneda" class="field-label">Moneda</label>
+                  <select id="manual-moneda" class="select-control">
+                    <option value="USDT">USDT</option>
+                    <option value="USDC">USDC</option>
+                  </select>
+                </div>
+                <div>
+                  <button type="submit" class="btn btn-primary">Agregar</button>
+                </div>
+              </div>
+            </form>
+
+            <div class="table-scroll">
+              <table class="data-table" id="table-transactions">
+                <thead>
+                  <tr>
+                    <th>Fecha</th>
+                    <th>Hora</th>
+                    <th>Usuario</th>
+                    <th>Moneda</th>
+                    <th class="text-right">Monto Recibido</th>
+                    <th class="text-right">Comisión 1,90%</th>
+                    <th class="text-right">Neto</th>
+                    <th>Estado</th>
+                    <th>Origen</th>
+                    <th class="text-center" aria-label="Acciones"></th>
+                  </tr>
+                </thead>
+                <tbody id="tbody-transactions"></tbody>
+                <tfoot id="tfoot-transactions"></tfoot>
+              </table>
+            </div>
+          </div>
+
+          <!-- Registro de Duplicados Omitidos -->
+          <div id="duplicates-audit-section" class="section-block" hidden>
+            <div class="section-heading-bar">
+              <h3 class="section-subtitle">Registros Duplicados Detectados y Purgados</h3>
+              <span class="badge badge-nd">Omitidos del cálculo</span>
+            </div>
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Fecha</th>
+                    <th>Hora</th>
+                    <th>Usuario</th>
+                    <th>Moneda</th>
+                    <th class="text-right">Monto Duplicado</th>
+                    <th>Fuente donde se repitió</th>
+                  </tr>
+                </thead>
+                <tbody id="tbody-duplicates"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- PESTAÑA 3: EXPORTACIÓN CSV & TRAZABILIDAD -->
+        <div id="tab-pane-csv" class="tab-pane" role="tabpanel" aria-labelledby="tab-btn-csv" hidden>
+          <div class="section-block">
+            <div class="section-heading-bar">
+              <div>
+                <h3 class="section-subtitle">Archivo CSV Compatible con Excel y Google Sheets</h3>
+                <span class="field-hint">
+                  Usa punto (.) para decimales sin separador de miles (ej. 24380.99) según estándar de hojas de cálculo.
+                </span>
+              </div>
+              <div class="audit-toolbar-controls">
+                <button type="button" id="btn-copy-csv" class="btn btn-secondary">Copiar CSV</button>
+                <button type="button" id="btn-download-csv-pane" class="btn btn-primary">
+                  Descargar archivo .CSV
+                </button>
+              </div>
+            </div>
+            <pre id="pre-csv-preview" class="csv-preview-pre"></pre>
+          </div>
+
+          <div class="section-block">
+            <div class="section-heading-bar">
+              <h3 class="section-subtitle">Trazabilidad de Fuentes Auditadas (API y Capturas)</h3>
+            </div>
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Fuente / Archivo</th>
+                    <th class="text-center">Registros Extraídos</th>
+                    <th>Estado</th>
+                    <th>Observación</th>
+                  </tr>
+                </thead>
+                <tbody id="tbody-files-log"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="app-footer">
+    <span>RECONCILIADOR USDT BINANCE · API Oficial de Binance + Capturas IA · Precisión Python (decimal.Decimal · ROUND_HALF_UP)</span>
+    <span>Comisión fija: 1,90% · Monedas auditadas: USDT / USDC</span>
+  </footer>
+
+  <script src="/static/js/app.js"></script>
+</body>
+</html>

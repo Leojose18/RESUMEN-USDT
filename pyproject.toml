@@ -1,0 +1,9 @@
+[project]
+name = "reconciliador-usdt-binance"
+version = "2.0.0"
+description = "RECONCILIADOR USDT BINANCE: extracción por período vía API de Binance y auditoría de capturas con precisión Decimal."
+requires-python = ">=3.10"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
