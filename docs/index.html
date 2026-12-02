@@ -528,6 +528,10 @@
               <div style="font-weight:700;font-size:0.86rem;">Arrastra tus capturas o facturas (.jpg, .png)</div>
               <div id="img-count" class="hint">0 imágenes en cola</div>
             </div>
+            <label class="chk-row" style="font-size:0.8rem;">
+              <input id="chk-auto-pdf" type="checkbox" checked />
+              <span>Generar y descargar PDF (estilo Binance) automáticamente al importar</span>
+            </label>
             <button type="button" id="btn-run-gemini" class="btn btn-primary btn-block" disabled>
               Auditar Capturas con Gemini IA
             </button>
@@ -608,9 +612,14 @@
             <button type="button" class="tab-btn" data-tab="audit">Pestaña 2 · Reporte y Auditoría (<span id="tx-cnt">0</span>)</button>
             <button type="button" class="tab-btn" data-tab="csv">Pestaña 3 · Exportar CSV</button>
           </div>
-          <button type="button" id="btn-dl-csv-top" class="btn btn-secondary" style="margin:0.4rem 0;">
-            Descargar CSV (Excel / Sheets)
-          </button>
+          <div style="display:flex;gap:0.45rem;flex-wrap:wrap;margin:0.4rem 0;">
+            <button type="button" id="btn-dl-pdf-top" class="btn btn-navy">
+              📄 Descargar PDF (Binance)
+            </button>
+            <button type="button" id="btn-dl-csv-top" class="btn btn-secondary">
+              Descargar CSV (Excel / Sheets)
+            </button>
+          </div>
         </div>
 
         <!-- PESTAÑA 1 -->
@@ -1152,7 +1161,12 @@
           state.imgQueue = [];
           $('img-count').textContent = '0 imágenes en cola';
           reconcile();
-          notify(`Extracción con Gemini IA completada: ${all.length} registro(s) leídos.`);
+          if ($('chk-auto-pdf')?.checked && state.last && state.last.unique.length > 0) {
+            generateAndDownloadBinancePdf();
+            notify(`Extracción con Gemini IA completada: ${all.length} registro(s) leídos y PDF estilo Binance Pay descargado automáticamente.`);
+          } else {
+            notify(`Extracción con Gemini IA completada: ${all.length} registro(s) leídos.`);
+          }
         } catch (e) {
           notify(`Error en Gemini IA: ${e.message}`);
         } finally {
@@ -1490,6 +1504,312 @@
         setTimeout(() => { $('btn-copy-wa').textContent = 'Copiar Formato WhatsApp'; }, 1600);
       });
 
+      function fmtBinanceShort(cents) {
+        const s = fmtCsv(cents);
+        return s.includes('.') ? s.replace(/0+$/, '').replace(/\.$/, '') : s;
+      }
+
+      /* Ensamblador nativo PDF 1.4 multipágina a partir de páginas Canvas JPEG (0 dependencias externas) */
+      function buildPdfFromJpegPages(jpegDataUrls, pageW, pageH) {
+        const enc = new TextEncoder();
+        const chunks = [];
+        const offsets = [0];
+        let pos = 0;
+
+        const pushStr = (s) => {
+          const b = enc.encode(s);
+          chunks.push(b);
+          pos += b.length;
+        };
+        const pushBytes = (b) => {
+          chunks.push(b);
+          pos += b.length;
+        };
+        const b64ToBytes = (dataUrl) => {
+          const bin = atob(dataUrl.split(',')[1]);
+          const u8 = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+          return u8;
+        };
+
+        pushStr('%PDF-1.4\n%\xFF\xFF\xFF\xFF\n');
+
+        const n = jpegDataUrls.length;
+        const pageObjIds = [];
+        for (let i = 0; i < n; i++) pageObjIds.push(3 + i * 3);
+
+        // Obj 1: Catalog
+        offsets.push(pos);
+        pushStr('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+
+        // Obj 2: Pages
+        offsets.push(pos);
+        pushStr(`2 0 obj\n<< /Type /Pages /Kids [${pageObjIds.map((id) => `${id} 0 R`).join(' ')}] /Count ${n} >>\nendobj\n`);
+
+        for (let i = 0; i < n; i++) {
+          const pageId = 3 + i * 3;
+          const imgId = pageId + 1;
+          const contentId = pageId + 2;
+          const imgBytes = b64ToBytes(jpegDataUrls[i]);
+          const imgW = pageW * 2;
+          const imgH = pageH * 2;
+
+          // Page obj
+          offsets.push(pos);
+          pushStr(
+            `${pageId} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageW} ${pageH}] ` +
+            `/Resources << /XObject << /Im${i} ${imgId} 0 R >> >> /Contents ${contentId} 0 R >>\nendobj\n`
+          );
+
+          // Image XObject
+          offsets.push(pos);
+          pushStr(
+            `${imgId} 0 obj\n<< /Type /XObject /Subtype /Image /Width ${imgW} /Height ${imgH} ` +
+            `/ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${imgBytes.length} >>\nstream\n`
+          );
+          pushBytes(imgBytes);
+          pushStr('\nendstream\nendobj\n');
+
+          // Content stream
+          const drawCmd = `q\n${pageW} 0 0 ${pageH} 0 0 cm\n/Im${i} Do\nQ\n`;
+          offsets.push(pos);
+          pushStr(`${contentId} 0 obj\n<< /Length ${drawCmd.length} >>\nstream\n${drawCmd}endstream\nendobj\n`);
+        }
+
+        const xrefStart = pos;
+        const totalObjs = offsets.length;
+        pushStr(`xref\n0 ${totalObjs}\n0000000000 65535 f \n`);
+        for (let i = 1; i < totalObjs; i++) {
+          pushStr(`${String(offsets[i]).padStart(10, '0')} 00000 n \n`);
+        }
+        pushStr(`trailer\n<< /Size ${totalObjs} /Root 1 0 R >>\nstartxref\n${xrefStart}\n%%EOF`);
+        return new Blob(chunks, { type: 'application/pdf' });
+      }
+
+      /* Generador PDF con diseño exacto del historial móvil Binance Pay (Activos / Pay) */
+      function generateAndDownloadBinancePdf() {
+        const r = state.last;
+        if (!r || !r.unique || r.unique.length === 0) {
+          notify('No hay transacciones cargadas para generar el PDF.');
+          return;
+        }
+
+        const pageW = 430;
+        const pageH = 780;
+        const scale = 2;
+        const padX = 24;
+
+        const txs = r.unique;
+        const fMin = txs.reduce((a, b) => (a < b.fecha ? a : b.fecha), txs[0].fecha);
+        const fMax = txs.reduce((a, b) => (a > b.fecha ? a : b.fecha), txs[0].fecha);
+        const pStart = $('inp-start').value || fMin;
+        const pEnd = $('inp-end').value || fMax;
+        const periodoLabel = `Período: ${fMin === fMax ? fMin : `${pStart} al ${pEnd}`}`;
+
+        const maxRegular = 10;
+        const maxWithSummary = 8;
+        const pagesData = [];
+        let idx = 0;
+        while (idx < txs.length) {
+          const rem = txs.length - idx;
+          if (rem <= maxWithSummary) {
+            pagesData.push(txs.slice(idx));
+            break;
+          } else if (rem <= maxRegular) {
+            pagesData.push(txs.slice(idx));
+            pagesData.push([]);
+            break;
+          } else {
+            pagesData.push(txs.slice(idx, idx + maxRegular));
+            idx += maxRegular;
+          }
+        }
+
+        const jpegPages = pagesData.map((pageTxs, pIdx) => {
+          const cvs = document.createElement('canvas');
+          cvs.width = pageW * scale;
+          cvs.height = pageH * scale;
+          const ctx = cvs.getContext('2d');
+          ctx.scale(scale, scale);
+
+          // Fondo Binance Dark Mode
+          ctx.fillStyle = '#181C23';
+          ctx.fillRect(0, 0, pageW, pageH);
+
+          // Flecha izquierda "←"
+          ctx.strokeStyle = '#EAECEF';
+          ctx.lineWidth = 2;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.beginPath();
+          ctx.moveTo(padX + 14, 34);
+          ctx.lineTo(padX, 34);
+          ctx.moveTo(padX + 6, 28);
+          ctx.lineTo(padX, 34);
+          ctx.lineTo(padX + 6, 40);
+          ctx.stroke();
+
+          // Encabezado "Activos ▾" y "Pay"
+          ctx.fillStyle = '#EAECEF';
+          ctx.font = '700 17px "Plus Jakarta Sans", -apple-system, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('Activos', pageW / 2 - 4, 38);
+
+          ctx.beginPath();
+          ctx.moveTo(pageW / 2 + 30, 31);
+          ctx.lineTo(pageW / 2 + 37, 31);
+          ctx.lineTo(pageW / 2 + 33.5, 36);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.fillStyle = '#B7BDC6';
+          ctx.font = '500 11.5px "Plus Jakarta Sans", -apple-system, sans-serif';
+          ctx.fillText('Pay', pageW / 2, 55);
+
+          // Barra de filtro "Recibido ▾" + Período + Icono calendario
+          ctx.textAlign = 'left';
+          ctx.fillStyle = '#EAECEF';
+          ctx.font = '600 11.5px "Plus Jakarta Sans", -apple-system, sans-serif';
+          ctx.fillText('Recibido', padX, 88);
+
+          ctx.fillStyle = '#848E9C';
+          ctx.beginPath();
+          ctx.moveTo(padX + 54, 83);
+          ctx.lineTo(padX + 60, 83);
+          ctx.lineTo(padX + 57, 87);
+          ctx.closePath();
+          ctx.fill();
+
+          // Icono calendario derecha
+          const cx = pageW - padX - 16;
+          const cy = 76;
+          ctx.strokeStyle = '#B7BDC6';
+          ctx.lineWidth = 1.4;
+          ctx.strokeRect(cx, cy + 2, 15, 13);
+          ctx.beginPath();
+          ctx.moveTo(cx, cy + 6.5);
+          ctx.lineTo(cx + 15, cy + 6.5);
+          ctx.moveTo(cx + 4, cy);
+          ctx.lineTo(cx + 4, cy + 3);
+          ctx.moveTo(cx + 11, cy);
+          ctx.lineTo(cx + 11, cy + 3);
+          ctx.stroke();
+
+          ctx.textAlign = 'right';
+          ctx.fillStyle = '#848E9C';
+          ctx.font = '500 9.5px "Plus Jakarta Sans", sans-serif';
+          ctx.fillText(periodoLabel, cx - 8, 88);
+
+          // Separador encabezado
+          ctx.strokeStyle = '#262C36';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(padX, 102);
+          ctx.lineTo(pageW - padX, 102);
+          ctx.stroke();
+
+          // Filas de transacciones estilo Binance Pay
+          let y = 132;
+          pageTxs.forEach((tx) => {
+            const title = `Recepción - ${tx.usuario}`;
+            const clippedTitle = title.length > 29 ? `${title.slice(0, 28)}…` : title;
+
+            ctx.textAlign = 'left';
+            ctx.fillStyle = '#EAECEF';
+            ctx.font = '600 13.5px "Plus Jakarta Sans", sans-serif';
+            ctx.fillText(clippedTitle, padX, y);
+
+            ctx.fillStyle = '#848E9C';
+            ctx.font = '400 10.5px "JetBrains Mono", monospace';
+            ctx.fillText(`${tx.fecha} ${tx.hora}`, padX, y + 19);
+
+            ctx.textAlign = 'right';
+            ctx.fillStyle = '#0ECB81';
+            ctx.font = '700 13.5px "Plus Jakarta Sans", sans-serif';
+            ctx.fillText(`+${fmtBinanceShort(tx.montoCents)} ${tx.moneda}`, pageW - padX, y);
+
+            ctx.fillStyle = '#848E9C';
+            ctx.font = '400 10.5px "Plus Jakarta Sans", sans-serif';
+            ctx.fillText('Completado', pageW - padX, y + 19);
+
+            ctx.strokeStyle = '#222831';
+            ctx.lineWidth = 0.7;
+            ctx.beginPath();
+            ctx.moveTo(padX, y + 32);
+            ctx.lineTo(pageW - padX, y + 32);
+            ctx.stroke();
+
+            y += 59;
+          });
+
+          // Cuadro de resumen consolidado al pie de la última página
+          if (pIdx === pagesData.length - 1) {
+            const cardH = 114;
+            const cardY = Math.min(pageH - cardH - 36, Math.max(y + 6, pageH - cardH - 42));
+            ctx.fillStyle = '#1E2329';
+            ctx.strokeStyle = '#2B3139';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.roundRect(padX, cardY, pageW - padX * 2, cardH, 8);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.textAlign = 'left';
+            ctx.fillStyle = '#EAECEF';
+            ctx.font = '700 10.5px "Plus Jakarta Sans", sans-serif';
+            ctx.fillText(`RESUMEN CONSOLIDADO · CLIENTE: ${r.cli}`, padX + 12, cardY + 21);
+
+            ctx.textAlign = 'right';
+            ctx.fillStyle = '#848E9C';
+            ctx.font = '500 9px "Plus Jakarta Sans", sans-serif';
+            ctx.fillText(`${r.unique.length} pagos · ${r.dups} dup.`, pageW - padX - 12, cardY + 21);
+
+            ctx.textAlign = 'left';
+            ctx.fillStyle = '#B7BDC6';
+            ctx.font = '500 10px "Plus Jakarta Sans", sans-serif';
+            ctx.fillText('Total Recibido (Bruto):', padX + 12, cardY + 42);
+            ctx.fillText('Comisión Fija (1,90%):', padX + 12, cardY + 60);
+            ctx.fillText(`Banesco Panamá: ${fmtReg(r.banesco)} $   |   Zelle: ${fmtReg(r.zelle)} $`, padX + 12, cardY + 78);
+
+            ctx.textAlign = 'right';
+            ctx.fillStyle = '#EAECEF';
+            ctx.font = '700 10.5px "JetBrains Mono", monospace';
+            ctx.fillText(`${fmtReg(r.totRec)} $`, pageW - padX - 12, cardY + 42);
+            ctx.fillStyle = '#B7BDC6';
+            ctx.font = '500 10px "JetBrains Mono", monospace';
+            ctx.fillText(`-${fmtReg(r.totCom)} $`, pageW - padX - 12, cardY + 60);
+
+            ctx.textAlign = 'left';
+            ctx.fillStyle = '#0ECB81';
+            ctx.font = '700 11.5px "Plus Jakarta Sans", sans-serif';
+            ctx.fillText(`Total Neto Enviado (${toDdMmAa($('inp-fecha-envio').value || fmtIso(now))}):`, padX + 12, cardY + 100);
+            ctx.textAlign = 'right';
+            ctx.font = '700 12px "JetBrains Mono", monospace';
+            ctx.fillText(`${fmtReg(r.enviado)} $`, pageW - padX - 12, cardY + 100);
+          }
+
+          // Pie de página
+          ctx.textAlign = 'left';
+          ctx.fillStyle = '#5E6673';
+          ctx.font = '500 8.5px "Plus Jakarta Sans", sans-serif';
+          ctx.fillText('RECONCILIADOR USDT BINANCE · Precisión 1,90%', padX, pageH - 15);
+          ctx.textAlign = 'right';
+          ctx.fillText(`Página ${pIdx + 1} de ${pagesData.length}`, pageW - padX, pageH - 15);
+
+          return cvs.toDataURL('image/jpeg', 0.94);
+        });
+
+        const pdfBlob = buildPdfFromJpegPages(jpegPages, pageW, pageH);
+        const url = URL.createObjectURL(pdfBlob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `Binance_Pay_Recibido_${r.cli.replace(/\W+/g, '_')}_${fMin}_a_${fMax}.pdf`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      }
+
       const dlCsv = () => {
         const blob = new Blob(['\ufeff' + state.last.csvText], { type: 'text/csv;charset=utf-8;' });
         const url = URL.createObjectURL(blob);
@@ -1499,6 +1819,7 @@
         a.click();
         URL.revokeObjectURL(url);
       };
+      $('btn-dl-pdf-top').addEventListener('click', generateAndDownloadBinancePdf);
       $('btn-dl-csv-top').addEventListener('click', dlCsv);
       $('btn-dl-csv').addEventListener('click', dlCsv);
 

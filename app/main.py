@@ -24,6 +24,7 @@ from app.extractor import (
     extract_batch_images,
     verify_gemini_connection,
 )
+from app.pdf_generator import generate_binance_style_pdf
 from app.reconciler import build_demo_batch, reconcile_records
 from app.schemas import (
     ApiVerifyRequest,
@@ -334,6 +335,37 @@ async def export_csv_endpoint(payload: RecalculateRequest) -> Response:
     return Response(
         content=csv_bytes,
         media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+        },
+    )
+
+
+@app.post("/api/export-pdf")
+async def export_pdf_endpoint(payload: RecalculateRequest) -> Response:
+    """Genera y descarga el reporte PDF con formato visual idéntico al historial de Binance Pay."""
+    result = reconcile_records(
+        raw_records=payload.registros,
+        cliente=payload.cliente,
+        zelle_monto=payload.zelle_monto,
+        fecha_envio=payload.fecha_envio,
+        orden_dias_whatsapp=payload.orden_dias_whatsapp,
+        duplicados_previos=payload.duplicados_previos,
+    )
+    pdf_bytes = generate_binance_style_pdf(
+        result=result,
+        fecha_inicio=payload.fecha_inicio,
+        fecha_fin=payload.fecha_fin,
+    )
+    safe_client = "".join(
+        ch if ch.isalnum() or ch in ("-", "_") else "_" for ch in result.cliente_limpio
+    ).strip("_") or "TIENDA"
+    stamp = datetime.now().strftime("%Y%m%d_%H%M")
+    filename = f"Binance_Pay_Recibido_{safe_client}_{stamp}.pdf"
+
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
         headers={
             "Content-Disposition": f'attachment; filename="{filename}"',
         },

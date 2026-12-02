@@ -174,6 +174,8 @@ class RecalculateRequest(BaseModel):
     cliente: str = "TIENDA"
     zelle_monto: str = "0"
     fecha_envio: str = ""
+    fecha_inicio: str = ""
+    fecha_fin: str = ""
     orden_dias_whatsapp: Literal["desc", "asc"] = "desc"
     duplicados_previos: int = 0
     duplicados_detalle_previos: list[DuplicateRecordInfo] = Field(default_factory=list)

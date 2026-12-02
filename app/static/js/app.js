@@ -97,6 +97,7 @@
     paneAuditoria: document.getElementById('tab-pane-auditoria'),
     paneCsv: document.getElementById('tab-pane-csv'),
     pillTxCount: document.getElementById('pill-tx-count'),
+    btnExportPdfTop: document.getElementById('btn-export-pdf-top'),
     btnExportCsvTop: document.getElementById('btn-export-csv-top'),
 
     textareaWhatsapp: document.getElementById('textarea-whatsapp'),
@@ -555,6 +556,7 @@
 
     el.pillTxCount.textContent = String(data.registros_unicos);
     el.btnExportCsvTop.disabled = data.registros_unicos === 0;
+    if (el.btnExportPdfTop) el.btnExportPdfTop.disabled = data.registros_unicos === 0;
 
     // Pestaña 1: Formato WhatsApp
     el.textareaWhatsapp.value = data.whatsapp_texto;
@@ -776,6 +778,9 @@
       }
       clearFileQueue();
       renderReconciliationResult(payload);
+      if (payload.registros_unicos > 0) {
+        downloadPdfFile();
+      }
     } catch (err) {
       showAlert(err.message || 'Error inesperado al auditar las capturas.', true);
     } finally {
@@ -868,6 +873,44 @@
       const disposition = res.headers.get('Content-Disposition') || '';
       const match = disposition.match(/filename="([^"]+)"/);
       const filename = match ? match[1] : 'reconciliador_usdt_binance.csv';
+
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      showAlert(err.message, true);
+    }
+  }
+
+  async function downloadPdfFile() {
+    if (!state.lastResponse) return;
+    const body = {
+      registros: extractRawRecordsFromResponse(state.lastResponse),
+      cliente: el.inputCliente.value || 'TIENDA',
+      zelle_monto: el.inputZelle.value || '0',
+      fecha_envio: el.inputFechaEnvio.value || '',
+      fecha_inicio: el.inputPeriodStart.value || '',
+      fecha_fin: el.inputPeriodEnd.value || '',
+      orden_dias_whatsapp: el.selectOrdenDias.value || 'desc',
+      duplicados_previos: state.lastResponse.duplicados_omitidos || 0,
+    };
+
+    try {
+      const res = await fetch('/api/export-pdf', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) throw new Error('Error al generar el reporte PDF.');
+      const blob = await res.blob();
+      const disposition = res.headers.get('Content-Disposition') || '';
+      const match = disposition.match(/filename="([^"]+)"/);
+      const filename = match ? match[1] : 'Binance_Pay_Recibido.pdf';
 
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -1037,6 +1080,7 @@
     copyTextWithFeedback(el.preCsvPreview.textContent, el.btnCopyCsv, 'Copiar CSV');
   });
 
+  if (el.btnExportPdfTop) el.btnExportPdfTop.addEventListener('click', downloadPdfFile);
   el.btnExportCsvTop.addEventListener('click', downloadCsvFile);
   el.btnDownloadCsvPane.addEventListener('click', downloadCsvFile);
 

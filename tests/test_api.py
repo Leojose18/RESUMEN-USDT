@@ -204,3 +204,32 @@ def test_reconcile_batch_upload_mocked_gemini(mock_extract):
     payload = res.json()
     assert payload["registros_unicos"] == 1
     assert payload["duplicados_omitidos"] == 1
+
+
+def test_export_binance_style_pdf():
+    """Verifica que /api/export-pdf genere un PDF válido con el formato Binance Pay."""
+    records = [
+        {"fecha": "2026-12-02", "hora": "16:02:08", "usuario": "aaldamaj", "monto": "32.5", "moneda": "USDT", "estado": "Completado"},
+        {"fecha": "2026-12-02", "hora": "15:04:54", "usuario": "aaldamaj", "monto": "146.25", "moneda": "USDT", "estado": "Completado"},
+        {"fecha": "2026-12-02", "hora": "13:48:50", "usuario": "User-6e6e5", "monto": "578.5", "moneda": "USDT", "estado": "Completado"},
+        {"fecha": "2026-12-02", "hora": "13:12:41", "usuario": "User-49556", "monto": "159.25", "moneda": "USDT", "estado": "Completado"},
+        {"fecha": "2026-12-02", "hora": "12:16:21", "usuario": "User-bcda6", "monto": "351", "moneda": "USDT", "estado": "Completado"},
+        {"fecha": "2026-12-02", "hora": "10:55:32", "usuario": "User-7444e", "monto": "310", "moneda": "USDT", "estado": "Completado"},
+        {"fecha": "2026-12-02", "hora": "10:34:03", "usuario": "User-7444e", "monto": "79.3", "moneda": "USDT", "estado": "Completado"},
+        {"fecha": "2026-12-02", "hora": "10:15:00", "usuario": "User-7444e", "monto": "111.8", "moneda": "USDT", "estado": "Completado"},
+    ]
+    res = client.post(
+        "/api/export-pdf",
+        json={
+            "registros": records,
+            "cliente": "TIENDA",
+            "zelle_monto": "0",
+            "fecha_envio": "2026-12-02",
+            "fecha_inicio": "2026-12-02",
+            "fecha_fin": "2026-12-02",
+        },
+    )
+    assert res.status_code == 200
+    assert res.headers["content-type"] == "application/pdf"
+    assert res.content.startswith(b"%PDF-")
+    assert len(res.content) > 1500
