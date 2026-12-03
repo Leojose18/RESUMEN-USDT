@@ -679,23 +679,9 @@
         <!-- PESTAÑA 2 -->
         <div id="pane-audit" class="panel-body stack" hidden>
           <div>
-            <h3 style="margin:0 0 0.6rem;font-size:0.88rem;">Consolidado por Día</h3>
-            <div class="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Día</th><th>Fecha ISO</th><th class="center">Pagos</th><th class="right">Bruto</th><th id="th-d-com" class="right">Comisión 1,90%</th><th class="right">Neto</th>
-                  </tr>
-                </thead>
-                <tbody id="tb-daily"></tbody>
-              </table>
-            </div>
-          </div>
-
-          <div>
             <div style="display:flex;justify-content:space-between;align-items:center;gap:0.6rem;margin-bottom:0.6rem;flex-wrap:wrap;">
               <div>
-                <h3 style="margin:0;font-size:0.88rem;">Detalle de Transacciones (Orden Descendente)</h3>
+                <h3 style="margin:0;font-size:0.88rem;">Detalle de Transacciones (Toca "✕ Excluir" para quitar)</h3>
                 <span class="hint" style="margin-top:0.1rem;">Excluye cualquier fila y se descontará al instante del resumen, WhatsApp, CSV y PDF.</span>
               </div>
               <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;">
@@ -737,6 +723,20 @@
                   </tr>
                 </thead>
                 <tbody id="tb-excluded"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div>
+            <h3 style="margin:0 0 0.6rem;font-size:0.88rem;">Consolidado por Día</h3>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Día</th><th>Fecha ISO</th><th class="center">Pagos</th><th class="right">Bruto</th><th id="th-d-com" class="right">Comisión 1,90%</th><th class="right">Neto</th>
+                  </tr>
+                </thead>
+                <tbody id="tb-daily"></tbody>
               </table>
             </div>
           </div>

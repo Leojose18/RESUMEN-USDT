@@ -511,35 +511,12 @@
           </div>
         </div>
 
-        <!-- PESTAÑA 2: REPORTE DIARIO Y TABLA DE AUDITORÍA -->
+        <!-- PESTAÑA 2: DETALLE DE TRANSACCIONES Y REPORTE DIARIO -->
         <div id="tab-pane-auditoria" class="tab-pane" role="tabpanel" aria-labelledby="tab-btn-auditoria" hidden>
-          <!-- Consolidado por Día -->
+          <!-- Detalle de Transacciones Únicas (PRIMERO para acceso inmediato a Excluir en móvil) -->
           <div class="section-block">
             <div class="section-heading-bar">
-              <h3 class="section-subtitle">Consolidado por Día (Formato Regional)</h3>
-              <span id="days-count-label" class="field-hint" style="margin: 0;">0 jornadas consolidadas</span>
-            </div>
-            <div class="table-scroll">
-              <table class="data-table" id="table-daily-summary">
-                <thead>
-                  <tr>
-                    <th>Día (DD-MM-AA)</th>
-                    <th>Fecha ISO</th>
-                    <th class="text-center">Pagos</th>
-                    <th class="text-right">Bruto Recibido</th>
-                    <th id="th-daily-comision" class="text-right">Comisión 1,90%</th>
-                    <th class="text-right">Neto del Día</th>
-                  </tr>
-                </thead>
-                <tbody id="tbody-daily-summary"></tbody>
-              </table>
-            </div>
-          </div>
-
-          <!-- Detalle de Transacciones Únicas -->
-          <div class="section-block">
-            <div class="section-heading-bar">
-              <h3 class="section-subtitle">Detalle de Transacciones Auditadas (Orden Descendente)</h3>
+              <h3 class="section-subtitle">Detalle de Transacciones Auditadas (Toca "✕ Excluir" para quitar)</h3>
               <div class="audit-toolbar-controls">
                 <input
                   type="search"
@@ -628,6 +605,29 @@
                   </tr>
                 </thead>
                 <tbody id="tbody-excluded"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Consolidado por Día -->
+          <div class="section-block">
+            <div class="section-heading-bar">
+              <h3 class="section-subtitle">Consolidado por Día (Formato Regional)</h3>
+              <span id="days-count-label" class="field-hint" style="margin: 0;">0 jornadas consolidadas</span>
+            </div>
+            <div class="table-scroll">
+              <table class="data-table" id="table-daily-summary">
+                <thead>
+                  <tr>
+                    <th>Día (DD-MM-AA)</th>
+                    <th>Fecha ISO</th>
+                    <th class="text-center">Pagos</th>
+                    <th class="text-right">Bruto Recibido</th>
+                    <th id="th-daily-comision" class="text-right">Comisión 1,90%</th>
+                    <th class="text-right">Neto del Día</th>
+                  </tr>
+                </thead>
+                <tbody id="tbody-daily-summary"></tbody>
               </table>
             </div>
           </div>
