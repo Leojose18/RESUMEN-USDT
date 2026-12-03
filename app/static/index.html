@@ -288,7 +288,15 @@
           </div>
 
           <div>
-            <label for="select-orden-dias" class="field-label">Orden de días en WhatsApp</label>
+            <label for="select-modo-whatsapp" class="field-label">Detalle en WhatsApp</label>
+            <select id="select-modo-whatsapp" class="select-control">
+              <option value="transacciones" selected>Cada transacción recibida (Detallado)</option>
+              <option value="diario">Agrupado por día (Subtotal diario)</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="select-orden-dias" class="field-label">Orden en WhatsApp</label>
             <select id="select-orden-dias" class="select-control">
               <option value="desc" selected>Más reciente arriba (Descendente)</option>
               <option value="asc">Cronológico (Más antiguo arriba)</option>

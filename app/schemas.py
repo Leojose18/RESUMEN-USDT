@@ -161,6 +161,7 @@ class BinanceSyncRequest(BaseModel):
     zelle_monto: str = "0"
     fecha_envio: str = ""
     orden_dias_whatsapp: Literal["desc", "asc"] = "desc"
+    modo_whatsapp: Literal["transacciones", "diario"] = "transacciones"
     registros_existentes: list[RawRecordPayload] = Field(default_factory=list)
     archivos_previos: list[FileAuditSummary] = Field(default_factory=list)
     duplicados_previos: int = 0
@@ -177,6 +178,7 @@ class RecalculateRequest(BaseModel):
     fecha_inicio: str = ""
     fecha_fin: str = ""
     orden_dias_whatsapp: Literal["desc", "asc"] = "desc"
+    modo_whatsapp: Literal["transacciones", "diario"] = "transacciones"
     duplicados_previos: int = 0
     duplicados_detalle_previos: list[DuplicateRecordInfo] = Field(default_factory=list)
     archivos_procesados: list[FileAuditSummary] = Field(default_factory=list)
@@ -188,6 +190,7 @@ class ReconciliationResponse(BaseModel):
     cliente_limpio: str
     fecha_envio_ddmmaa: str
     orden_dias_whatsapp: Literal["desc", "asc"]
+    modo_whatsapp: Literal["transacciones", "diario"] = "transacciones"
     total_registros_entrada: int
     registros_unicos: int
     duplicados_omitidos: int

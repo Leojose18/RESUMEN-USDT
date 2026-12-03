@@ -128,3 +128,30 @@ def test_parse_decimal_variants():
     assert parse_decimal_input("24,380.99") == Decimal("24380.99")
     assert parse_decimal_input("500,5") == Decimal("500.50")
     assert parse_decimal_input(125.1) == Decimal("125.10")
+
+
+def test_whatsapp_individual_transactions_default():
+    """Verifica que por defecto WhatsApp liste cada transacción recibida individualmente (como el ejemplo del cliente)."""
+    records = [
+        RawRecordPayload(fecha="2026-11-23", hora="16:00:00", usuario="u1", monto=370.00, moneda="USDT", estado="Completado"),
+        RawRecordPayload(fecha="2026-11-23", hora="15:30:00", usuario="u2", monto=9.75, moneda="USDT", estado="Completado"),
+        RawRecordPayload(fecha="2026-11-22", hora="18:10:00", usuario="u3", monto=515.85, moneda="USDT", estado="Completado"),
+        RawRecordPayload(fecha="2026-11-22", hora="11:05:00", usuario="u4", monto=20.00, moneda="USDT", estado="Completado"),
+    ]
+    result = reconcile_records(
+        records,
+        cliente="TIENDA",
+        zelle_monto="0",
+        fecha_envio="2026-11-23",
+    )
+    assert "Dia 23-11-26: 370,00\nDia 23-11-26: 9,75\nDia 22-11-26: 515,85\nDia 22-11-26: 20,00" in result.whatsapp_texto
+
+    # Y con modo_whatsapp='diario' agrupa por día
+    result_daily = reconcile_records(
+        records,
+        cliente="TIENDA",
+        zelle_monto="0",
+        fecha_envio="2026-11-23",
+        modo_whatsapp="diario",
+    )
+    assert "Dia 23-11-26: 379,75\nDia 22-11-26: 535,85" in result_daily.whatsapp_texto

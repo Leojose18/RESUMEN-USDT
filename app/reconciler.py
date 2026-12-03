@@ -184,25 +184,42 @@ def build_whatsapp_message(
     totales: GlobalTotals,
     fecha_envio_ddmmaa: str,
     orden_dias: Literal["desc", "asc"] = "desc",
+    transactions: list[AuditedTransaction] | None = None,
+    modo_whatsapp: Literal["transacciones", "diario"] = "transacciones",
 ) -> str:
-    """Construye el texto exacto para WhatsApp respetando formato y puntuación regional."""
-    ordered_days = list(daily_items)
-    if orden_dias == "asc":
-        ordered_days.sort(key=lambda d: d.fecha)
-    else:
-        ordered_days.sort(key=lambda d: d.fecha, reverse=True)
-
+    """Construye el texto exacto para WhatsApp listando cada transacción recibida (o agrupado por día)."""
     lines: list[str] = [
         "*Pagos enviados a Binance*",
         f"_(CLIENTE: {cliente_limpio}):_",
         "",
     ]
 
-    if ordered_days:
-        for day in ordered_days:
-            lines.append(f"Dia {day.fecha_ddmmaa}: {day.bruto_regional}")
+    if modo_whatsapp == "transacciones" and transactions is not None:
+        ordered_txs = list(transactions)
+        if orden_dias == "asc":
+            ordered_txs.sort(key=lambda t: (t.fecha, "" if t.hora == "N/D" else t.hora))
+        else:
+            ordered_txs.sort(
+                key=lambda t: (t.fecha, "" if t.hora == "N/D" else t.hora),
+                reverse=True,
+            )
+        if ordered_txs:
+            for tx in ordered_txs:
+                lines.append(f"Dia {tx.fecha_ddmmaa}: {tx.monto_regional}")
+        else:
+            lines.append("Dia --: 0,00")
     else:
-        lines.append("Dia --: 0,00")
+        ordered_days = list(daily_items)
+        if orden_dias == "asc":
+            ordered_days.sort(key=lambda d: d.fecha)
+        else:
+            ordered_days.sort(key=lambda d: d.fecha, reverse=True)
+
+        if ordered_days:
+            for day in ordered_days:
+                lines.append(f"Dia {day.fecha_ddmmaa}: {day.bruto_regional}")
+        else:
+            lines.append("Dia --: 0,00")
 
     lines.extend(
         [
@@ -259,6 +276,7 @@ def reconcile_records(
     zelle_monto: str | float | Decimal = "0",
     fecha_envio: str = "",
     orden_dias_whatsapp: Literal["desc", "asc"] = "desc",
+    modo_whatsapp: Literal["transacciones", "diario"] = "transacciones",
     duplicados_previos: int = 0,
     duplicados_detalle_previos: list[DuplicateRecordInfo] | None = None,
     archivos_procesados: list[FileAuditSummary] | None = None,
@@ -462,6 +480,8 @@ def reconcile_records(
         totales=totales,
         fecha_envio_ddmmaa=fecha_envio_ddmmaa,
         orden_dias=orden_dias_whatsapp,
+        transactions=audited_transactions,
+        modo_whatsapp=modo_whatsapp,
     )
     csv_contenido = build_csv_content(audited_transactions)
 
@@ -469,6 +489,7 @@ def reconcile_records(
         cliente_limpio=cliente_limpio,
         fecha_envio_ddmmaa=fecha_envio_ddmmaa,
         orden_dias_whatsapp=orden_dias_whatsapp,
+        modo_whatsapp=modo_whatsapp,
         total_registros_entrada=total_input_count + int(duplicados_previos),
         registros_unicos=len(audited_transactions),
         duplicados_omitidos=duplicates_count,

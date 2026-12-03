@@ -77,6 +77,7 @@
     inputZelle: document.getElementById('input-zelle'),
     inputFechaEnvio: document.getElementById('input-fecha-envio'),
     selectOrdenDias: document.getElementById('select-orden-dias'),
+    selectModoWhatsapp: document.getElementById('select-modo-whatsapp'),
 
     alertBanner: document.getElementById('alert-banner'),
     alertContent: document.getElementById('alert-banner-content'),
@@ -355,6 +356,7 @@
       zelle_monto: el.inputZelle.value || '0',
       fecha_envio: el.inputFechaEnvio.value || '',
       orden_dias_whatsapp: el.selectOrdenDias.value || 'desc',
+      modo_whatsapp: (el.selectModoWhatsapp && el.selectModoWhatsapp.value) || 'transacciones',
       registros_existentes: append ? extractRawRecordsFromResponse(state.lastResponse) : [],
       archivos_previos: append ? state.lastResponse.archivos_procesados || [] : [],
       duplicados_previos: append ? state.lastResponse.duplicados_omitidos || 0 : 0,
@@ -748,6 +750,7 @@
     formData.append('zelle_monto', el.inputZelle.value || '0');
     formData.append('fecha_envio', el.inputFechaEnvio.value || '');
     formData.append('orden_dias_whatsapp', el.selectOrdenDias.value || 'desc');
+    formData.append('modo_whatsapp', (el.selectModoWhatsapp && el.selectModoWhatsapp.value) || 'transacciones');
 
     if (el.checkAppendBatch.checked && state.lastResponse) {
       formData.append(
@@ -799,6 +802,7 @@
       zelle_monto: el.inputZelle.value || '0',
       fecha_envio: el.inputFechaEnvio.value || '',
       orden_dias_whatsapp: el.selectOrdenDias.value || 'desc',
+      modo_whatsapp: (el.selectModoWhatsapp && el.selectModoWhatsapp.value) || 'transacciones',
       duplicados_previos: state.lastResponse.duplicados_omitidos || 0,
       duplicados_detalle_previos: state.lastResponse.duplicados_detalle || [],
       archivos_procesados: state.lastResponse.archivos_procesados || [],
@@ -836,6 +840,7 @@
     formData.append('zelle_monto', el.inputZelle.value || '0');
     formData.append('fecha_envio', el.inputFechaEnvio.value || '');
     formData.append('orden_dias_whatsapp', el.selectOrdenDias.value || 'desc');
+    formData.append('modo_whatsapp', (el.selectModoWhatsapp && el.selectModoWhatsapp.value) || 'transacciones');
 
     try {
       const res = await fetch('/api/demo', {
@@ -861,6 +866,7 @@
       zelle_monto: el.inputZelle.value || '0',
       fecha_envio: el.inputFechaEnvio.value || '',
       orden_dias_whatsapp: el.selectOrdenDias.value || 'desc',
+      modo_whatsapp: (el.selectModoWhatsapp && el.selectModoWhatsapp.value) || 'transacciones',
     };
 
     try {
@@ -898,6 +904,7 @@
       fecha_inicio: el.inputPeriodStart.value || '',
       fecha_fin: el.inputPeriodEnd.value || '',
       orden_dias_whatsapp: el.selectOrdenDias.value || 'desc',
+      modo_whatsapp: (el.selectModoWhatsapp && el.selectModoWhatsapp.value) || 'transacciones',
       duplicados_previos: state.lastResponse.duplicados_omitidos || 0,
     };
 
@@ -1066,6 +1073,7 @@
   el.inputZelle.addEventListener('input', scheduleRecalculation);
   el.inputFechaEnvio.addEventListener('change', scheduleRecalculation);
   el.selectOrdenDias.addEventListener('change', scheduleRecalculation);
+  if (el.selectModoWhatsapp) el.selectModoWhatsapp.addEventListener('change', scheduleRecalculation);
 
   // Pestañas
   el.tabButtons.forEach((btn) => {

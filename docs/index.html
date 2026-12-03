@@ -565,7 +565,14 @@
             </div>
           </div>
           <div>
-            <label class="label" for="sel-orden">Orden de días en WhatsApp</label>
+            <label class="label" for="sel-modo-wa">Detalle en WhatsApp</label>
+            <select id="sel-modo-wa" class="select">
+              <option value="transacciones" selected>Cada transacción recibida (Detallado)</option>
+              <option value="diario">Agrupado por día (Subtotal diario)</option>
+            </select>
+          </div>
+          <div>
+            <label class="label" for="sel-orden">Orden en WhatsApp</label>
             <select id="sel-orden" class="select">
               <option value="desc" selected>Más reciente arriba (Descendente)</option>
               <option value="asc">Cronológico (Más antiguo arriba)</option>
@@ -1071,14 +1078,31 @@
         const cli = ($('inp-cliente').value || 'TIENDA').trim().replace(/^(cliente\s*:\s*)+/i, '') || 'TIENDA';
         const fEnv = toDdMmAa($('inp-fecha-envio').value || fmtIso(now));
 
-        const waDays = [...daily];
-        if ($('sel-orden').value === 'asc') waDays.sort((a, b) => (a.fecha > b.fecha ? 1 : -1));
+        const waMode = ($('sel-modo-wa') && $('sel-modo-wa').value) || 'transacciones';
+        const isAsc = $('sel-orden').value === 'asc';
+        let waDetailLines = ['Dia --: 0,00'];
+        if (waMode === 'transacciones') {
+          const waTxs = [...unique];
+          if (isAsc) {
+            waTxs.sort((a, b) => {
+              if (a.fecha !== b.fecha) return a.fecha > b.fecha ? 1 : -1;
+              const ha = a.hora === 'N/D' ? '' : a.hora;
+              const hb = b.hora === 'N/D' ? '' : b.hora;
+              return ha === hb ? 0 : ha > hb ? 1 : -1;
+            });
+          }
+          if (waTxs.length) waDetailLines = waTxs.map((u) => `Dia ${u.ddmmaa}: ${fmtReg(u.montoCents)}`);
+        } else {
+          const waDays = [...daily];
+          if (isAsc) waDays.sort((a, b) => (a.fecha > b.fecha ? 1 : -1));
+          if (waDays.length) waDetailLines = waDays.map((d) => `Dia ${d.ddmmaa}: ${fmtReg(d.montoCents)}`);
+        }
 
         const waText = [
           '*Pagos enviados a Binance*',
           `_(CLIENTE: ${cli}):_`,
           '',
-          ...(waDays.length ? waDays.map((d) => `Dia ${d.ddmmaa}: ${fmtReg(d.montoCents)}`) : ['Dia --: 0,00']),
+          ...waDetailLines,
           '',
           `*Total Recibido: ${fmtReg(totRec)} $*`,
           '',
@@ -1556,7 +1580,7 @@
         reconcile();
         $('alert-bar').hidden = true;
       });
-      ['inp-cliente', 'inp-zelle', 'inp-fecha-envio', 'sel-orden'].forEach((id) => $(id).addEventListener('input', reconcile));
+      ['inp-cliente', 'inp-zelle', 'inp-fecha-envio', 'sel-orden', 'sel-modo-wa'].forEach((id) => $(id).addEventListener('input', reconcile));
       $('inp-search').addEventListener('input', (e) => { state.search = e.target.value || ''; render(); });
 
       $('chk-all-tx').addEventListener('change', (e) => {

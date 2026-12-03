@@ -159,6 +159,7 @@ async def sync_binance_period_endpoint(payload: BinanceSyncRequest) -> Reconcili
         zelle_monto=payload.zelle_monto,
         fecha_envio=payload.fecha_envio,
         orden_dias_whatsapp=payload.orden_dias_whatsapp,
+        modo_whatsapp=payload.modo_whatsapp,
         duplicados_previos=payload.duplicados_previos,
         duplicados_detalle_previos=payload.duplicados_detalle_previos,
         archivos_procesados=combined_summaries,
@@ -185,6 +186,7 @@ async def demo_sync_binance_period_endpoint(payload: BinanceSyncRequest) -> Reco
         zelle_monto=payload.zelle_monto,
         fecha_envio=payload.fecha_envio,
         orden_dias_whatsapp=payload.orden_dias_whatsapp,
+        modo_whatsapp=payload.modo_whatsapp,
         duplicados_previos=payload.duplicados_previos,
         duplicados_detalle_previos=payload.duplicados_detalle_previos,
         archivos_procesados=combined_summaries,
@@ -200,6 +202,7 @@ async def reconcile_uploads(
     zelle_monto: str = Form("0"),
     fecha_envio: str = Form(""),
     orden_dias_whatsapp: Literal["desc", "asc"] = Form("desc"),
+    modo_whatsapp: Literal["transacciones", "diario"] = Form("transacciones"),
     registros_existentes_json: str = Form("[]"),
     archivos_previos_json: str = Form("[]"),
     duplicados_previos: int = Form(0),
@@ -274,6 +277,7 @@ async def reconcile_uploads(
         zelle_monto=zelle_monto,
         fecha_envio=fecha_envio,
         orden_dias_whatsapp=orden_dias_whatsapp,
+        modo_whatsapp=modo_whatsapp,
         duplicados_previos=duplicados_previos,
         duplicados_detalle_previos=prev_dup_details,
         archivos_procesados=combined_summaries,
@@ -290,6 +294,7 @@ async def recalculate_endpoint(payload: RecalculateRequest) -> ReconciliationRes
         zelle_monto=payload.zelle_monto,
         fecha_envio=payload.fecha_envio,
         orden_dias_whatsapp=payload.orden_dias_whatsapp,
+        modo_whatsapp=payload.modo_whatsapp,
         duplicados_previos=payload.duplicados_previos,
         duplicados_detalle_previos=payload.duplicados_detalle_previos,
         archivos_procesados=payload.archivos_procesados,
@@ -302,6 +307,7 @@ async def load_demo_endpoint(
     zelle_monto: str = Form("0"),
     fecha_envio: str = Form(""),
     orden_dias_whatsapp: Literal["desc", "asc"] = Form("desc"),
+    modo_whatsapp: Literal["transacciones", "diario"] = Form("transacciones"),
 ) -> ReconciliationResponse:
     """Carga un lote demostrativo realista para validar todas las reglas de negocio."""
     demo_records, demo_files = build_demo_batch()
@@ -311,6 +317,7 @@ async def load_demo_endpoint(
         zelle_monto=zelle_monto,
         fecha_envio=fecha_envio,
         orden_dias_whatsapp=orden_dias_whatsapp,
+        modo_whatsapp=modo_whatsapp,
         archivos_procesados=demo_files,
     )
 
@@ -324,6 +331,7 @@ async def export_csv_endpoint(payload: RecalculateRequest) -> Response:
         zelle_monto=payload.zelle_monto,
         fecha_envio=payload.fecha_envio,
         orden_dias_whatsapp=payload.orden_dias_whatsapp,
+        modo_whatsapp=payload.modo_whatsapp,
     )
     safe_client = "".join(
         ch if ch.isalnum() or ch in ("-", "_") else "_" for ch in result.cliente_limpio
@@ -350,6 +358,7 @@ async def export_pdf_endpoint(payload: RecalculateRequest) -> Response:
         zelle_monto=payload.zelle_monto,
         fecha_envio=payload.fecha_envio,
         orden_dias_whatsapp=payload.orden_dias_whatsapp,
+        modo_whatsapp=payload.modo_whatsapp,
         duplicados_previos=payload.duplicados_previos,
     )
     pdf_bytes = generate_binance_style_pdf(
