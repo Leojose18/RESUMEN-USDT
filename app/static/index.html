@@ -14,7 +14,7 @@
     href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="/static/css/styles.css" />
+  <link rel="stylesheet" href="/static/css/styles.css?v=3" />
 </head>
 <body>
   <!-- Encabezado Superior -->
@@ -175,6 +175,15 @@
             </div>
 
             <div>
+              <label for="select-direccion-filtro" class="field-label">Tipo de Operación (Binance Pay / P2P)</label>
+              <select id="select-direccion-filtro" class="select-control">
+                <option value="recibido" selected>Solo Recibidos (Ingresos)</option>
+                <option value="enviado">Solo Enviados (Egresos)</option>
+                <option value="ambos">Ambos (Recibidos y Enviados)</option>
+              </select>
+            </div>
+
+            <div>
               <span class="field-label">Canales a Extraer (USDT y USDC)</span>
               <div class="channel-checks">
                 <label class="append-toggle" for="check-binance-pay" style="margin: 0;">
@@ -187,7 +196,7 @@
                 </label>
                 <label class="append-toggle" for="check-binance-p2p" style="margin: 0;">
                   <input type="checkbox" id="check-binance-p2p" checked />
-                  <span>Compras P2P / C2C Completadas</span>
+                  <span>Órdenes P2P / C2C Completadas (BUY / SELL)</span>
                 </label>
               </div>
             </div>
@@ -253,7 +262,7 @@
       <section class="panel">
         <div class="panel-header">
           <h2 class="panel-title">2. Parámetros del Reporte</h2>
-          <span class="badge badge-ok">1,90% fijo</span>
+          <span id="badge-comision-rate" class="badge badge-ok">1,90%</span>
         </div>
         <div class="panel-body params-grid">
           <div>
@@ -270,7 +279,38 @@
 
           <div class="params-row-2">
             <div>
-              <label for="input-zelle" class="field-label">Monto Zelle ($)</label>
+              <label for="input-comision-pct" class="field-label">Comisión (%)</label>
+              <input
+                type="text"
+                id="input-comision-pct"
+                class="input-control mono"
+                value="1,90"
+                inputmode="decimal"
+                placeholder="1,90"
+              />
+            </div>
+
+            <div>
+              <label for="input-fecha-envio" class="field-label">Fecha de Envío</label>
+              <input type="date" id="input-fecha-envio" class="input-control mono" />
+            </div>
+          </div>
+
+          <div class="params-row-2">
+            <div>
+              <label for="input-panama" class="field-label">Enviado a Panamá ($)</label>
+              <input
+                type="text"
+                id="input-panama"
+                class="input-control mono"
+                value=""
+                inputmode="decimal"
+                placeholder="0,00 (Auto)"
+              />
+            </div>
+
+            <div>
+              <label for="input-zelle" class="field-label">Enviado a Zelle ($)</label>
               <input
                 type="text"
                 id="input-zelle"
@@ -280,12 +320,10 @@
                 placeholder="0,00"
               />
             </div>
-
-            <div>
-              <label for="input-fecha-envio" class="field-label">Fecha de Envío</label>
-              <input type="date" id="input-fecha-envio" class="input-control mono" />
-            </div>
           </div>
+          <span class="field-hint" style="margin-top: -0.4rem;">
+            Comisión predeterminada <strong>1,90%</strong>. Si dejas <strong>Enviado a Panamá</strong> vacío se calcula automático (Neto - Zelle); si escribes <code>0,00</code> o un monto, se fija ese valor exacto.
+          </span>
 
           <div>
             <label for="select-modo-whatsapp" class="field-label">Detalle en WhatsApp</label>
@@ -324,7 +362,7 @@
         </article>
 
         <article class="kpi-tile">
-          <span class="kpi-label">Total Comisión 1,90%</span>
+          <span id="kpi-label-comision" class="kpi-label">Total Comisión 1,90%</span>
           <div id="kpi-total-comision" class="kpi-value">0,00 $</div>
           <span class="kpi-sub">Decimal · ROUND_HALF_UP</span>
         </article>
@@ -453,7 +491,7 @@
                   <strong id="mini-recibido" class="num-tabular">0,00 $</strong>
                 </div>
                 <div class="settlement-row">
-                  <span>Comisión aplicada (1,90%):</span>
+                  <span id="mini-label-comision">Comisión aplicada (1,90%):</span>
                   <span id="mini-comision" class="num-tabular">-0,00 $</span>
                 </div>
                 <div class="settlement-row">
@@ -489,7 +527,7 @@
                     <th>Fecha ISO</th>
                     <th class="text-center">Pagos</th>
                     <th class="text-right">Bruto Recibido</th>
-                    <th class="text-right">Comisión 1,90%</th>
+                    <th id="th-daily-comision" class="text-right">Comisión 1,90%</th>
                     <th class="text-right">Neto del Día</th>
                   </tr>
                 </thead>
@@ -551,20 +589,45 @@
               <table class="data-table" id="table-transactions">
                 <thead>
                   <tr>
+                    <th class="text-center">Excluir</th>
                     <th>Fecha</th>
-                    <th>Hora</th>
                     <th>Usuario</th>
-                    <th>Moneda</th>
-                    <th class="text-right">Monto Recibido</th>
-                    <th class="text-right">Comisión 1,90%</th>
+                    <th class="text-right">Monto</th>
+                    <th id="th-tx-comision" class="text-right">Comisión 1,90%</th>
                     <th class="text-right">Neto</th>
+                    <th>Hora</th>
+                    <th>Moneda</th>
                     <th>Estado</th>
                     <th>Origen</th>
-                    <th class="text-center" aria-label="Acciones"></th>
                   </tr>
                 </thead>
                 <tbody id="tbody-transactions"></tbody>
                 <tfoot id="tfoot-transactions"></tfoot>
+              </table>
+            </div>
+          </div>
+
+          <!-- Transacciones Excluidas Manualmente (con opción de restaurar) -->
+          <div id="excluded-audit-section" class="section-block" hidden>
+            <div class="section-heading-bar">
+              <h3 class="section-subtitle">Transacciones Excluidas Manualmente</h3>
+              <button type="button" id="btn-restore-all-excluded" class="btn btn-secondary" style="padding:0.25rem 0.65rem;font-size:0.76rem;">
+                ↩ Restaurar todas
+              </button>
+            </div>
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th class="text-center">Acción</th>
+                    <th>Fecha</th>
+                    <th>Usuario</th>
+                    <th class="text-right">Monto</th>
+                    <th>Moneda</th>
+                    <th>Origen</th>
+                  </tr>
+                </thead>
+                <tbody id="tbody-excluded"></tbody>
               </table>
             </div>
           </div>
@@ -638,9 +701,9 @@
 
   <footer class="app-footer">
     <span>RECONCILIADOR USDT BINANCE · API Oficial de Binance + Capturas IA · Precisión Python (decimal.Decimal · ROUND_HALF_UP)</span>
-    <span>Comisión fija: 1,90% · Monedas auditadas: USDT / USDC</span>
+    <span>Comisión editable (predeterminada 1,90%) · Monedas auditadas: USDT / USDC</span>
   </footer>
 
-  <script src="/static/js/app.js"></script>
+  <script src="/static/js/app.js?v=3"></script>
 </body>
 </html>

@@ -170,10 +170,27 @@ def sanitize_client_name(raw_client: str) -> str:
     return cleaned or "TIENDA"
 
 
-def calculate_row_amounts(monto: Decimal) -> tuple[Decimal, Decimal, Decimal]:
+def parse_commission_pct(raw_pct: str | float | Decimal | None) -> tuple[Decimal, str]:
+    """Convierte un porcentaje editable (por defecto 1,90%) a tasa Decimal y etiqueta regional."""
+    if raw_pct is None or str(raw_pct).strip() == "":
+        return COMMISSION_RATE, "1,90%"
+    try:
+        pct_val = parse_decimal_input(raw_pct)
+    except ValueError:
+        return COMMISSION_RATE, "1,90%"
+    if pct_val < ZERO or pct_val > Decimal("100.00"):
+        return COMMISSION_RATE, "1,90%"
+    rate = pct_val / Decimal("100")
+    return rate, f"{format_regional(pct_val)}%"
+
+
+def calculate_row_amounts(
+    monto: Decimal,
+    rate: Decimal = COMMISSION_RATE,
+) -> tuple[Decimal, Decimal, Decimal]:
     """Calcula (monto, comision, neto) usando Decimal y ROUND_HALF_UP a 2 decimales."""
     monto_q = quantize_money(monto)
-    comision_q = quantize_money(monto_q * COMMISSION_RATE)
+    comision_q = quantize_money(monto_q * rate)
     neto_q = quantize_money(monto_q - comision_q)
     return monto_q, comision_q, neto_q
 
@@ -226,7 +243,7 @@ def build_whatsapp_message(
             "",
             f"*Total Recibido: {totales.total_recibido_regional} $*",
             "",
-            "*Se cambió 1,90%:*",
+            f"*Se cambió {totales.tasa_comision_pct}:*",
             f"• Banesco Panama: {totales.banesco_panama_regional} $",
             f"• Zelle: {totales.zelle_regional} $",
             "",
@@ -277,6 +294,8 @@ def reconcile_records(
     fecha_envio: str = "",
     orden_dias_whatsapp: Literal["desc", "asc"] = "desc",
     modo_whatsapp: Literal["transacciones", "diario"] = "transacciones",
+    comision_pct: str | float | Decimal = "1,90",
+    panama_monto: str | float | Decimal | None = "",
     duplicados_previos: int = 0,
     duplicados_detalle_previos: list[DuplicateRecordInfo] | None = None,
     archivos_procesados: list[FileAuditSummary] | None = None,
@@ -290,6 +309,7 @@ def reconcile_records(
     4. Cálculos en Python con decimal.Decimal y ROUND_HALF_UP a 2 decimales.
     5. Generación de formato WhatsApp y CSV compatible con Excel/Google Sheets.
     """
+    commission_rate, commission_label = parse_commission_pct(comision_pct)
     warnings: list[str] = list(extra_warnings or [])
     seen_keys: set[tuple[str, str, str, Decimal]] = set()
     duplicates_detail: list[DuplicateRecordInfo] = list(duplicados_detalle_previos or [])
@@ -337,7 +357,6 @@ def reconcile_records(
             )
             continue
 
-        # Regla 3: Clave única estricta (fecha, hora, usuario, monto)
         unique_key = (fecha_iso, hora_norm, usuario_norm, monto_dec)
         if unique_key in seen_keys:
             duplicates_count += 1
@@ -355,6 +374,7 @@ def reconcile_records(
             continue
 
         seen_keys.add(unique_key)
+        direccion_norm = "enviado" if str(getattr(item, "direccion", "recibido")).lower() == "enviado" else "recibido"
         normalized_unique.append(
             {
                 "fecha": fecha_iso,
@@ -363,12 +383,11 @@ def reconcile_records(
                 "monto": monto_dec,
                 "moneda": moneda_norm,
                 "estado": "Completado",
+                "direccion": direccion_norm,
                 "origen": item.origen,
             }
         )
 
-    # Regla 5: Ordenamiento descendente por fecha y hora (más reciente arriba).
-    # Nota: "N/D" se ubica al final de su propia fecha para no adelantar a 23:59:59 en orden ASCII.
     normalized_unique.sort(
         key=lambda r: (r["fecha"], "" if r["hora"] == "N/D" else r["hora"]),
         reverse=True,
@@ -382,7 +401,7 @@ def reconcile_records(
     suma_neto_filas = ZERO
 
     for pos, rec in enumerate(normalized_unique, start=1):
-        monto_q, comision_q, neto_q = calculate_row_amounts(rec["monto"])
+        monto_q, comision_q, neto_q = calculate_row_amounts(rec["monto"], rate=commission_rate)
         total_recibido = quantize_money(total_recibido + monto_q)
         suma_comision_filas = quantize_money(suma_comision_filas + comision_q)
         suma_neto_filas = quantize_money(suma_neto_filas + neto_q)
@@ -401,6 +420,7 @@ def reconcile_records(
                 usuario=rec["usuario"],
                 moneda=rec["moneda"],
                 estado=rec["estado"],
+                direccion=rec["direccion"],
                 origen=rec["origen"],
                 monto_csv=format_csv_decimal(monto_q),
                 comision_csv=format_csv_decimal(comision_q),
@@ -411,12 +431,11 @@ def reconcile_records(
             )
         )
 
-    # Resumen diario ordenado de forma descendente por fecha (más reciente arriba)
     daily_summary: list[DailySummaryItem] = []
     for fecha_key in sorted(daily_buckets.keys(), reverse=True):
         pagos_dia = daily_buckets[fecha_key]
         bruto_dia = quantize_money(sum(pagos_dia, ZERO))
-        _, comision_dia, neto_dia = calculate_row_amounts(bruto_dia)
+        _, comision_dia, neto_dia = calculate_row_amounts(bruto_dia, rate=commission_rate)
         daily_summary.append(
             DailySummaryItem(
                 fecha=fecha_key,
@@ -431,8 +450,7 @@ def reconcile_records(
             )
         )
 
-    # Regla 4: Totales globales con Decimal y ROUND_HALF_UP a 2 decimales
-    total_comision = quantize_money(total_recibido * COMMISSION_RATE)
+    total_comision = quantize_money(total_recibido * commission_rate)
     total_neto = quantize_money(total_recibido - total_comision)
 
     try:
@@ -445,16 +463,22 @@ def reconcile_records(
         warnings.append("El monto Zelle no puede ser negativo; se estableció en 0,00 $.")
         zelle_dec = ZERO
 
-    if zelle_dec > total_neto and total_neto > ZERO:
-        warnings.append(
-            f"El monto Zelle ({format_regional(zelle_dec)} $) supera el Total Neto ({format_regional(total_neto)} $)."
-        )
+    panama_str = "" if panama_monto is None else str(panama_monto).strip()
+    if panama_str != "":
+        try:
+            banesco_panama = parse_decimal_input(panama_str)
+            if banesco_panama < ZERO:
+                banesco_panama = ZERO
+        except ValueError:
+            warnings.append("Monto Banesco Panamá inválido; se calculó automáticamente.")
+            banesco_panama = quantize_money(total_neto - zelle_dec)
+    else:
+        banesco_panama = quantize_money(total_neto - zelle_dec)
 
-    banesco_panama = quantize_money(total_neto - zelle_dec)
     total_enviado = quantize_money(banesco_panama + zelle_dec)
 
     totales = GlobalTotals(
-        tasa_comision_pct="1,90%",
+        tasa_comision_pct=commission_label,
         total_recibido_csv=format_csv_decimal(total_recibido),
         total_comision_csv=format_csv_decimal(total_comision),
         total_neto_csv=format_csv_decimal(total_neto),

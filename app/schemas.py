@@ -44,6 +44,7 @@ class RawRecordPayload(BaseModel):
     monto: float | str
     moneda: str = "USDT"
     estado: str = "Completado"
+    direccion: Literal["recibido", "enviado"] = "recibido"
     origen: Optional[str] = None
 
 
@@ -78,6 +79,7 @@ class AuditedTransaction(BaseModel):
     usuario: str
     moneda: str
     estado: str
+    direccion: Literal["recibido", "enviado"] = "recibido"
     origen: Optional[str] = None
     monto_csv: str
     comision_csv: str
@@ -154,10 +156,13 @@ class BinanceSyncRequest(BaseModel):
     fecha_inicio: str
     fecha_fin: str
     zona_horaria: str = "America/Caracas"
+    direccion_filtro: Literal["recibido", "enviado", "ambos"] = "recibido"
     incluir_pay: bool = True
     incluir_depositos: bool = True
     incluir_p2p: bool = True
     cliente: str = "TIENDA"
+    comision_pct: str = "1,90"
+    panama_monto: str = ""
     zelle_monto: str = "0"
     fecha_envio: str = ""
     orden_dias_whatsapp: Literal["desc", "asc"] = "desc"
@@ -173,6 +178,8 @@ class RecalculateRequest(BaseModel):
 
     registros: list[RawRecordPayload] = Field(default_factory=list)
     cliente: str = "TIENDA"
+    comision_pct: str = "1,90"
+    panama_monto: str = ""
     zelle_monto: str = "0"
     fecha_envio: str = ""
     fecha_inicio: str = ""

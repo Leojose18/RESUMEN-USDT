@@ -233,3 +233,29 @@ def test_export_binance_style_pdf():
     assert res.headers["content-type"] == "application/pdf"
     assert res.content.startswith(b"%PDF-")
     assert len(res.content) > 1500
+
+
+def test_direction_filter_and_custom_params_api():
+    """Verifica direccion_filtro='enviado', comisión editable y Panamá/Zelle en endpoints API."""
+    res = client.post(
+        "/api/binance/demo-sync",
+        json={
+            "fecha_inicio": "2026-11-25",
+            "fecha_fin": "2026-11-27",
+            "direccion_filtro": "enviado",
+            "comision_pct": "2,00",
+            "panama_monto": "100,00",
+            "zelle_monto": "50,00",
+            "cliente": "TIENDA",
+            "fecha_envio": "2026-12-02",
+        },
+    )
+    assert res.status_code == 200
+    body = res.json()
+    assert body["registros_unicos"] > 0
+    assert all(tx["direccion"] == "enviado" for tx in body["transacciones"])
+    assert body["totales"]["tasa_comision_pct"] == "2,00%"
+    assert body["totales"]["banesco_panama_regional"] == "100,00"
+    assert body["totales"]["zelle_regional"] == "50,00"
+    assert body["totales"]["total_enviado_regional"] == "150,00"
+

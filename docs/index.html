@@ -488,10 +488,19 @@
               </select>
             </div>
 
+            <div>
+              <label class="label" for="sel-direccion">Tipo de Operación (Binance Pay / P2P)</label>
+              <select id="sel-direccion" class="select">
+                <option value="recibido" selected>Solo Recibidos (Ingresos)</option>
+                <option value="enviado">Solo Enviados (Egresos)</option>
+                <option value="ambos">Ambos (Recibidos y Enviados)</option>
+              </select>
+            </div>
+
             <div class="checks-box">
               <label class="chk-row"><input id="chk-pay" type="checkbox" checked /> <span>Binance Pay y Transferencias Internas</span></label>
               <label class="chk-row"><input id="chk-dep" type="checkbox" checked /> <span>Depósitos en Red (TRC20, BEP20, ERC20)</span></label>
-              <label class="chk-row"><input id="chk-p2p" type="checkbox" checked /> <span>Compras P2P / C2C Completadas</span></label>
+              <label class="chk-row"><input id="chk-p2p" type="checkbox" checked /> <span>Órdenes P2P / C2C Completadas (BUY / SELL)</span></label>
             </div>
 
             <button type="button" id="btn-sync-live" class="btn btn-primary btn-block">
@@ -547,7 +556,7 @@
       <section class="panel">
         <div class="panel-head">
           <h2>2. Parámetros de Liquidación</h2>
-          <span class="badge b-ok">1,90% fijo</span>
+          <span id="badge-com" class="badge b-ok">1,90%</span>
         </div>
         <div class="panel-body stack" style="gap:0.8rem;">
           <div>
@@ -556,14 +565,25 @@
           </div>
           <div class="row-2">
             <div>
-              <label class="label" for="inp-zelle">Monto Zelle ($)</label>
-              <input id="inp-zelle" type="text" class="input mono" value="0,00" />
+              <label class="label" for="inp-comision">Comisión (%)</label>
+              <input id="inp-comision" type="text" class="input mono" value="1,90" inputmode="decimal" placeholder="1,90" />
             </div>
             <div>
               <label class="label" for="inp-fecha-envio">Fecha de Envío</label>
               <input id="inp-fecha-envio" type="date" class="input mono" />
             </div>
           </div>
+          <div class="row-2">
+            <div>
+              <label class="label" for="inp-panama">Enviado a Panamá ($)</label>
+              <input id="inp-panama" type="text" class="input mono" value="" inputmode="decimal" placeholder="0,00 (Auto)" />
+            </div>
+            <div>
+              <label class="label" for="inp-zelle">Enviado a Zelle ($)</label>
+              <input id="inp-zelle" type="text" class="input mono" value="0,00" inputmode="decimal" placeholder="0,00" />
+            </div>
+          </div>
+          <span class="hint" style="margin-top:-0.35rem;">Comisión predeterminada 1,90%. Panamá vacío = Auto (Neto - Zelle).</span>
           <div>
             <label class="label" for="sel-modo-wa">Detalle en WhatsApp</label>
             <select id="sel-modo-wa" class="select">
@@ -596,14 +616,14 @@
           <div id="kpi-recibido-sub" class="kpi-sub">0 pagos únicos</div>
         </div>
         <div class="kpi">
-          <div class="kpi-lbl">Total Comisión 1,90%</div>
+          <div id="kpi-com-lbl" class="kpi-lbl">Total Comisión 1,90%</div>
           <div id="kpi-comision" class="kpi-val num">0,00 $</div>
           <div class="kpi-sub">Exactitud ROUND_HALF_UP</div>
         </div>
         <div class="kpi net">
           <div class="kpi-lbl">Total Neto a Enviar</div>
           <div id="kpi-neto" class="kpi-val num">0,00 $</div>
-          <div id="kpi-neto-sub" class="kpi-sub">Banesco: 0,00 $</div>
+          <div id="kpi-neto-sub" class="kpi-sub">Panamá: 0,00 $ · Zelle: 0,00 $</div>
         </div>
         <div class="kpi">
           <div class="kpi-lbl">Duplicados Omitidos</div>
@@ -646,7 +666,7 @@
             </div>
             <div style="background:#fff;border:1px solid var(--border-subtle);border-radius:var(--radius-sm);padding:0.75rem 0.9rem;font-size:0.8rem;">
               <div style="display:flex;justify-content:space-between;padding:0.18rem 0;"><span>Total Recibido:</span><strong id="m-rec" class="num">0,00 $</strong></div>
-              <div style="display:flex;justify-content:space-between;padding:0.18rem 0;"><span>Comisión 1,90%:</span><span id="m-com" class="num">-0,00 $</span></div>
+              <div style="display:flex;justify-content:space-between;padding:0.18rem 0;"><span id="m-com-lbl">Comisión 1,90%:</span><span id="m-com" class="num">-0,00 $</span></div>
               <div style="display:flex;justify-content:space-between;padding:0.18rem 0;"><span>• Banesco Panamá:</span><span id="m-ban" class="num">0,00 $</span></div>
               <div style="display:flex;justify-content:space-between;padding:0.18rem 0;"><span>• Zelle:</span><span id="m-zel" class="num">0,00 $</span></div>
               <div style="display:flex;justify-content:space-between;padding-top:0.4rem;margin-top:0.3rem;border-top:1px solid var(--border-subtle);font-weight:700;color:var(--brand-emerald);">
@@ -664,7 +684,7 @@
               <table>
                 <thead>
                   <tr>
-                    <th>Día</th><th>Fecha ISO</th><th class="center">Pagos</th><th class="right">Bruto</th><th class="right">Comisión 1,90%</th><th class="right">Neto</th>
+                    <th>Día</th><th>Fecha ISO</th><th class="center">Pagos</th><th class="right">Bruto</th><th id="th-d-com" class="right">Comisión 1,90%</th><th class="right">Neto</th>
                   </tr>
                 </thead>
                 <tbody id="tb-daily"></tbody>
@@ -690,7 +710,8 @@
                 <thead>
                   <tr>
                     <th class="center" style="width:34px;"><input id="chk-all-tx" type="checkbox" title="Seleccionar todas las visibles" /></th>
-                    <th>Fecha</th><th>Hora</th><th>Usuario</th><th>Moneda</th><th class="right">Monto</th><th class="right">Comisión 1,90%</th><th class="right">Neto</th><th>Origen</th><th class="center">Acción</th>
+                    <th class="center">Excluir</th>
+                    <th>Fecha</th><th>Usuario</th><th class="right">Monto</th><th id="th-tx-com" class="right">Comisión 1,90%</th><th class="right">Neto</th><th>Hora</th><th>Moneda</th><th>Origen</th>
                   </tr>
                 </thead>
                 <tbody id="tb-tx"></tbody>
@@ -762,9 +783,17 @@
         return neg ? -cents : cents;
       }
 
-      function calcRow(montoCents) {
+      function parseCommissionBps(raw) {
+        const s = String(raw ?? '').trim();
+        if (!s) return 190n;
+        const c = parseToCents(s);
+        if (c < 0n || c > 10000n) return 190n;
+        return c; // 1,90% -> 190 bps (centésimas de porcentaje)
+      }
+
+      function calcRow(montoCents, bps = 190n) {
         const abs = montoCents < 0n ? -montoCents : montoCents;
-        const com = ((abs * 19n + 500n) / 1000n) * (montoCents < 0n ? -1n : 1n);
+        const com = ((abs * bps + 5000n) / 10000n) * (montoCents < 0n ? -1n : 1n);
         return { montoCents, comisionCents: com, netoCents: montoCents - com };
       }
 
@@ -1065,14 +1094,24 @@
           days.set(u.fecha, d);
         });
 
+        const comBps = parseCommissionBps($('inp-comision')?.value);
+        const rateLbl = `${fmtReg(comBps)}%`;
+
         const daily = Array.from(days.entries())
           .sort((a, b) => (a[0] < b[0] ? 1 : -1))
-          .map(([f, v]) => ({ fecha: f, ddmmaa: toDdMmAa(f), count: v.count, ...calcRow(v.bruto) }));
+          .map(([f, v]) => ({ fecha: f, ddmmaa: toDdMmAa(f), count: v.count, ...calcRow(v.bruto, comBps) }));
 
-        const g = calcRow(totRec);
+        unique.forEach((u) => {
+          const calc = calcRow(u.montoCents, comBps);
+          u.comisionCents = calc.comisionCents;
+          u.netoCents = calc.netoCents;
+        });
+
+        const g = calcRow(totRec, comBps);
         let zelle = parseToCents($('inp-zelle').value);
         if (zelle < 0n) zelle = 0n;
-        const banesco = g.netoCents - zelle;
+        const panRaw = ($('inp-panama')?.value || '').trim();
+        const banesco = panRaw !== '' ? (parseToCents(panRaw) < 0n ? 0n : parseToCents(panRaw)) : (g.netoCents - zelle);
         const enviado = banesco + zelle;
 
         const cli = ($('inp-cliente').value || 'TIENDA').trim().replace(/^(cliente\s*:\s*)+/i, '') || 'TIENDA';
@@ -1106,7 +1145,7 @@
           '',
           `*Total Recibido: ${fmtReg(totRec)} $*`,
           '',
-          '*Se cambió 1,90%:*',
+          `*Se cambió ${rateLbl}:*`,
           `• Banesco Panama: ${fmtReg(banesco)} $`,
           `• Zelle: ${fmtReg(zelle)} $`,
           '',
@@ -1115,21 +1154,27 @@
 
         const csvEsc = (v) => (/[",\n]/.test(String(v ?? '')) ? `"${String(v).replace(/"/g, '""')}"` : String(v ?? ''));
         const csvText = [
-          'Fecha,Hora,Usuario,Moneda,Monto_Recibido,Comision_1.90%,Neto_Enviar,Estado,Imagen_Origen',
+          `Fecha,Hora,Usuario,Moneda,Monto_Recibido,Comision_${rateLbl},Neto_Enviar,Estado,Imagen_Origen`,
           ...unique.map((u) => [u.fecha, u.hora, csvEsc(u.usuario), u.moneda, fmtCsv(u.montoCents), fmtCsv(u.comisionCents), fmtCsv(u.netoCents), 'Completado', csvEsc(u.origen)].join(',')),
         ].join('\n');
 
-        state.last = { unique, daily, dups, totRec, totCom: g.comisionCents, totNet: g.netoCents, banesco, zelle, enviado, cli, waText, csvText };
+        state.last = { unique, daily, dups, totRec, totCom: g.comisionCents, totNet: g.netoCents, banesco, zelle, enviado, rateLbl, cli, waText, csvText };
         render();
       }
 
       function render() {
         const r = state.last;
+        if ($('badge-com')) $('badge-com').textContent = r.rateLbl;
+        if ($('kpi-com-lbl')) $('kpi-com-lbl').textContent = `Total Comisión ${r.rateLbl}`;
+        if ($('m-com-lbl')) $('m-com-lbl').textContent = `Comisión ${r.rateLbl}:`;
+        if ($('th-d-com')) $('th-d-com').textContent = `Comisión ${r.rateLbl}`;
+        if ($('th-tx-com')) $('th-tx-com').textContent = `Comisión ${r.rateLbl}`;
+
         $('kpi-recibido').textContent = `${fmtReg(r.totRec)} $`;
         $('kpi-recibido-sub').textContent = `${r.unique.length} pago(s) único(s) · ${r.daily.length} día(s)`;
         $('kpi-comision').textContent = `${fmtReg(r.totCom)} $`;
-        $('kpi-neto').textContent = `${fmtReg(r.totNet)} $`;
-        $('kpi-neto-sub').textContent = `Banesco: ${fmtReg(r.banesco)} $ · Zelle: ${fmtReg(r.zelle)} $`;
+        $('kpi-neto').textContent = `${fmtReg(r.enviado)} $`;
+        $('kpi-neto-sub').textContent = `Panamá: ${fmtReg(r.banesco)} $ · Zelle: ${fmtReg(r.zelle)} $`;
         $('kpi-dups').textContent = String(r.dups);
         $('tx-cnt').textContent = String(r.unique.length);
 
@@ -1160,22 +1205,22 @@
           ? `<tr><td colspan="10" class="center">Sin registros. Extrae con API, sube CSV de Binance, sube Capturas con IA o pulsa Simular [DEMO].</td></tr>`
           : vis.map((u, idx) => `<tr>
               <td class="center"><input type="checkbox" data-sel-uid="${esc(u.uid)}" ${state.selectedUids.has(u.uid) ? 'checked' : ''} style="accent-color:var(--brand-emerald);cursor:pointer;" /></td>
+              <td class="center">
+                <button type="button" data-del="${idx}" style="border:1px solid var(--danger-ink);background:var(--danger-bg);color:var(--danger-ink);border-radius:4px;padding:0.2rem 0.5rem;font-size:0.73rem;font-weight:700;cursor:pointer;white-space:nowrap;">
+                  ✕ Excluir
+                </button>
+              </td>
               <td class="mono">${esc(u.fecha)}</td>
-              <td class="mono">${u.hora === 'N/D' ? '<span class="badge b-warn">N/D</span>' : esc(u.hora)}</td>
               <td><strong>${esc(u.usuario)}</strong></td>
-              <td><span class="badge ${u.moneda === 'USDC' ? 'b-usdc' : 'b-usdt'}">${esc(u.moneda)}</span></td>
               <td class="right num"><strong>${fmtReg(u.montoCents)} $</strong></td>
               <td class="right num">${fmtReg(u.comisionCents)} $</td>
               <td class="right num">${fmtReg(u.netoCents)} $</td>
+              <td class="mono">${u.hora === 'N/D' ? '<span class="badge b-warn">N/D</span>' : esc(u.hora)}</td>
+              <td><span class="badge ${u.moneda === 'USDC' ? 'b-usdc' : 'b-usdt'}">${esc(u.moneda)}</span></td>
               <td style="font-size:0.75rem;color:var(--text-muted);">${esc(u.origen)}</td>
-              <td class="center">
-                <button type="button" data-del="${idx}" style="border:1px solid var(--danger-ink);background:var(--danger-bg);color:var(--danger-ink);border-radius:4px;padding:0.2rem 0.5rem;font-size:0.73rem;font-weight:700;cursor:pointer;">
-                  Excluir
-                </button>
-              </td>
             </tr>`).join('');
 
-        $('tf-tx').innerHTML = `<tr><td colspan="5">TOTALES (${r.unique.length} registros únicos)</td><td class="right num">${fmtReg(r.totRec)} $</td><td class="right num">${fmtReg(r.totCom)} $</td><td class="right num">${fmtReg(r.totNet)} $</td><td colspan="2"></td></tr>`;
+        $('tf-tx').innerHTML = `<tr><td colspan="4">TOTALES (${r.unique.length} registros únicos)</td><td class="right num">${fmtReg(r.totRec)} $</td><td class="right num">${fmtReg(r.totCom)} $</td><td class="right num">${fmtReg(r.totNet)} $</td><td colspan="3"></td></tr>`;
         $('csv-pre').textContent = r.csvText;
 
         // Renderizar tabla de excluidas manualmente
@@ -1417,10 +1462,14 @@
                 incluir_pay: $('chk-pay').checked,
                 incluir_depositos: $('chk-dep').checked,
                 incluir_p2p: $('chk-p2p').checked,
+                direccion_filtro: ($('sel-direccion') && $('sel-direccion').value) || 'recibido',
                 cliente: $('inp-cliente').value || 'TIENDA',
                 zelle_monto: $('inp-zelle').value || '0',
+                panama_monto: ($('inp-panama') && $('inp-panama').value.trim()) || '',
+                comision_pct: ($('inp-comision') && $('inp-comision').value.trim()) || '1,90',
                 fecha_envio: $('inp-fecha-envio').value || '',
                 orden_dias_whatsapp: $('sel-orden').value,
+                modo_whatsapp: ($('sel-modo-wa') && $('sel-modo-wa').value) || 'transacciones',
               }),
             });
             const data = await res.json();
@@ -1580,7 +1629,7 @@
         reconcile();
         $('alert-bar').hidden = true;
       });
-      ['inp-cliente', 'inp-zelle', 'inp-fecha-envio', 'sel-orden', 'sel-modo-wa'].forEach((id) => $(id).addEventListener('input', reconcile));
+      ['inp-cliente', 'inp-comision', 'inp-panama', 'inp-zelle', 'inp-fecha-envio', 'sel-orden', 'sel-modo-wa'].forEach((id) => { if ($(id)) $(id).addEventListener('input', reconcile); });
       $('inp-search').addEventListener('input', (e) => { state.search = e.target.value || ''; render(); });
 
       $('chk-all-tx').addEventListener('change', (e) => {

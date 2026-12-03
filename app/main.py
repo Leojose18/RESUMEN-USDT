@@ -126,7 +126,7 @@ async def verify_apis_endpoint(payload: ApiVerifyRequest) -> ApiVerifyResponse:
 
 @app.post("/api/binance/sync", response_model=ReconciliationResponse)
 async def sync_binance_period_endpoint(payload: BinanceSyncRequest) -> ReconciliationResponse:
-    """Conecta a la API oficial de Binance y extrae todas las transacciones recibidas en el período."""
+    """Conecta a la API oficial de Binance y extrae transacciones recibidas/enviadas en el período."""
     try:
         api_records, api_summaries = await fetch_binance_period_transactions(
             fecha_inicio=payload.fecha_inicio,
@@ -137,6 +137,7 @@ async def sync_binance_period_endpoint(payload: BinanceSyncRequest) -> Reconcili
             incluir_pay=payload.incluir_pay,
             incluir_depositos=payload.incluir_depositos,
             incluir_p2p=payload.incluir_p2p,
+            direccion_filtro=payload.direccion_filtro,
         )
     except PermissionError as exc:
         raise HTTPException(status_code=401, detail=str(exc)) from exc
@@ -157,6 +158,8 @@ async def sync_binance_period_endpoint(payload: BinanceSyncRequest) -> Reconcili
         raw_records=combined_records,
         cliente=payload.cliente,
         zelle_monto=payload.zelle_monto,
+        panama_monto=payload.panama_monto,
+        comision_pct=payload.comision_pct,
         fecha_envio=payload.fecha_envio,
         orden_dias_whatsapp=payload.orden_dias_whatsapp,
         modo_whatsapp=payload.modo_whatsapp,
@@ -173,6 +176,7 @@ async def demo_sync_binance_period_endpoint(payload: BinanceSyncRequest) -> Reco
         demo_records, demo_summaries = build_demo_binance_api_period(
             fecha_inicio=payload.fecha_inicio,
             fecha_fin=payload.fecha_fin,
+            direccion_filtro=payload.direccion_filtro,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -184,6 +188,8 @@ async def demo_sync_binance_period_endpoint(payload: BinanceSyncRequest) -> Reco
         raw_records=combined_records,
         cliente=payload.cliente,
         zelle_monto=payload.zelle_monto,
+        panama_monto=payload.panama_monto,
+        comision_pct=payload.comision_pct,
         fecha_envio=payload.fecha_envio,
         orden_dias_whatsapp=payload.orden_dias_whatsapp,
         modo_whatsapp=payload.modo_whatsapp,
@@ -200,6 +206,8 @@ async def reconcile_uploads(
     model: str = Form(DEFAULT_GEMINI_MODEL),
     cliente: str = Form("TIENDA"),
     zelle_monto: str = Form("0"),
+    panama_monto: str = Form(""),
+    comision_pct: str = Form("1,90"),
     fecha_envio: str = Form(""),
     orden_dias_whatsapp: Literal["desc", "asc"] = Form("desc"),
     modo_whatsapp: Literal["transacciones", "diario"] = Form("transacciones"),
@@ -275,6 +283,8 @@ async def reconcile_uploads(
         raw_records=combined_records,
         cliente=cliente,
         zelle_monto=zelle_monto,
+        panama_monto=panama_monto,
+        comision_pct=comision_pct,
         fecha_envio=fecha_envio,
         orden_dias_whatsapp=orden_dias_whatsapp,
         modo_whatsapp=modo_whatsapp,
@@ -287,11 +297,13 @@ async def reconcile_uploads(
 
 @app.post("/api/recalculate", response_model=ReconciliationResponse)
 async def recalculate_endpoint(payload: RecalculateRequest) -> ReconciliationResponse:
-    """Recalcula totales, comisión 1,90%, formato WhatsApp y CSV usando solo Python Decimal."""
+    """Recalcula totales, comisión editable, formato WhatsApp y CSV usando solo Python Decimal."""
     return reconcile_records(
         raw_records=payload.registros,
         cliente=payload.cliente,
         zelle_monto=payload.zelle_monto,
+        panama_monto=payload.panama_monto,
+        comision_pct=payload.comision_pct,
         fecha_envio=payload.fecha_envio,
         orden_dias_whatsapp=payload.orden_dias_whatsapp,
         modo_whatsapp=payload.modo_whatsapp,
@@ -305,6 +317,8 @@ async def recalculate_endpoint(payload: RecalculateRequest) -> ReconciliationRes
 async def load_demo_endpoint(
     cliente: str = Form("TIENDA"),
     zelle_monto: str = Form("0"),
+    panama_monto: str = Form(""),
+    comision_pct: str = Form("1,90"),
     fecha_envio: str = Form(""),
     orden_dias_whatsapp: Literal["desc", "asc"] = Form("desc"),
     modo_whatsapp: Literal["transacciones", "diario"] = Form("transacciones"),
@@ -315,6 +329,8 @@ async def load_demo_endpoint(
         raw_records=demo_records,
         cliente=cliente,
         zelle_monto=zelle_monto,
+        panama_monto=panama_monto,
+        comision_pct=comision_pct,
         fecha_envio=fecha_envio,
         orden_dias_whatsapp=orden_dias_whatsapp,
         modo_whatsapp=modo_whatsapp,
@@ -329,6 +345,8 @@ async def export_csv_endpoint(payload: RecalculateRequest) -> Response:
         raw_records=payload.registros,
         cliente=payload.cliente,
         zelle_monto=payload.zelle_monto,
+        panama_monto=payload.panama_monto,
+        comision_pct=payload.comision_pct,
         fecha_envio=payload.fecha_envio,
         orden_dias_whatsapp=payload.orden_dias_whatsapp,
         modo_whatsapp=payload.modo_whatsapp,
@@ -356,6 +374,8 @@ async def export_pdf_endpoint(payload: RecalculateRequest) -> Response:
         raw_records=payload.registros,
         cliente=payload.cliente,
         zelle_monto=payload.zelle_monto,
+        panama_monto=payload.panama_monto,
+        comision_pct=payload.comision_pct,
         fecha_envio=payload.fecha_envio,
         orden_dias_whatsapp=payload.orden_dias_whatsapp,
         modo_whatsapp=payload.modo_whatsapp,

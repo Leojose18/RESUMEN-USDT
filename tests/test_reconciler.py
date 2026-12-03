@@ -155,3 +155,56 @@ def test_whatsapp_individual_transactions_default():
         modo_whatsapp="diario",
     )
     assert "Dia 23-11-26: 379,75\nDia 22-11-26: 535,85" in result_daily.whatsapp_texto
+
+
+def test_custom_commission_and_manual_panama_zelle():
+    """Verifica comisión editable (predeterminada 1,90%) y montos editables de Panamá y Zelle."""
+    records = [
+        RawRecordPayload(fecha="2026-12-02", hora="10:00:00", usuario="u1", monto="1000.00", moneda="USDT", estado="Completado"),
+    ]
+    # 1) Comisión personalizada 2,50% y Panamá automático (vacío) con Zelle 100,00
+    res_auto = reconcile_records(
+        records,
+        cliente="TIENDA",
+        comision_pct="2,50",
+        panama_monto="",
+        zelle_monto="100,00",
+        fecha_envio="2026-12-02",
+    )
+    assert res_auto.totales.tasa_comision_pct == "2,50%"
+    assert res_auto.totales.total_comision_regional == "25,00"
+    assert res_auto.totales.total_neto_regional == "975,00"
+    assert res_auto.totales.banesco_panama_regional == "875,00"
+    assert res_auto.totales.zelle_regional == "100,00"
+    assert res_auto.totales.total_enviado_regional == "975,00"
+    assert "*Se cambió 2,50%:*" in res_auto.whatsapp_texto
+
+    # 2) Panamá explícito en 0,00 y Zelle en 0,00 -> Total enviado = 0,00
+    res_zero = reconcile_records(
+        records,
+        cliente="TIENDA",
+        comision_pct="1,90",
+        panama_monto="0,00",
+        zelle_monto="0,00",
+        fecha_envio="2026-12-02",
+    )
+    assert res_zero.totales.tasa_comision_pct == "1,90%"
+    assert res_zero.totales.banesco_panama_regional == "0,00"
+    assert res_zero.totales.zelle_regional == "0,00"
+    assert res_zero.totales.total_enviado_regional == "0,00"
+    assert "• Banesco Panama: 0,00 $" in res_zero.whatsapp_texto
+    assert "• Zelle: 0,00 $" in res_zero.whatsapp_texto
+    assert "*Total enviado: 0,00 $ (02-12-26)*" in res_zero.whatsapp_texto
+
+    # 3) Panamá explícito 500,00 + Zelle 250,00 -> Total enviado = 750,00
+    res_manual = reconcile_records(
+        records,
+        cliente="TIENDA",
+        panama_monto="500,00",
+        zelle_monto="250,00",
+        fecha_envio="2026-12-02",
+    )
+    assert res_manual.totales.banesco_panama_regional == "500,00"
+    assert res_manual.totales.zelle_regional == "250,00"
+    assert res_manual.totales.total_enviado_regional == "750,00"
+

@@ -20,6 +20,7 @@
     hasData: false,
     activeTab: 'whatsapp',
     lastResponse: null,
+    excludedRecords: [],
     filterQuery: '',
     recalcTimer: null,
   };
@@ -53,6 +54,7 @@
     inputPeriodStart: document.getElementById('input-period-start'),
     inputPeriodEnd: document.getElementById('input-period-end'),
     selectTimezone: document.getElementById('select-timezone'),
+    selectDireccionFiltro: document.getElementById('select-direccion-filtro'),
     checkBinancePay: document.getElementById('check-binance-pay'),
     checkBinanceDeposits: document.getElementById('check-binance-deposits'),
     checkBinanceP2p: document.getElementById('check-binance-p2p'),
@@ -73,7 +75,10 @@
     processSpinner: document.getElementById('process-btn-spinner'),
     processLabel: document.getElementById('process-btn-label'),
 
+    badgeComisionRate: document.getElementById('badge-comision-rate'),
     inputCliente: document.getElementById('input-cliente'),
+    inputComisionPct: document.getElementById('input-comision-pct'),
+    inputPanama: document.getElementById('input-panama'),
     inputZelle: document.getElementById('input-zelle'),
     inputFechaEnvio: document.getElementById('input-fecha-envio'),
     selectOrdenDias: document.getElementById('select-orden-dias'),
@@ -85,6 +90,7 @@
 
     kpiTotalRecibido: document.getElementById('kpi-total-recibido'),
     kpiSubRecibido: document.getElementById('kpi-sub-recibido'),
+    kpiLabelComision: document.getElementById('kpi-label-comision'),
     kpiTotalComision: document.getElementById('kpi-total-comision'),
     kpiTotalNeto: document.getElementById('kpi-total-neto'),
     kpiSubNeto: document.getElementById('kpi-sub-neto'),
@@ -107,12 +113,14 @@
     waRenderedPreview: document.getElementById('wa-rendered-preview'),
     waPreviewDate: document.getElementById('wa-preview-date'),
     miniRecibido: document.getElementById('mini-recibido'),
+    miniLabelComision: document.getElementById('mini-label-comision'),
     miniComision: document.getElementById('mini-comision'),
     miniBanesco: document.getElementById('mini-banesco'),
     miniZelle: document.getElementById('mini-zelle'),
     miniEnviado: document.getElementById('mini-enviado'),
 
     daysCountLabel: document.getElementById('days-count-label'),
+    thDailyComision: document.getElementById('th-daily-comision'),
     tbodyDaily: document.getElementById('tbody-daily-summary'),
     inputFilterTable: document.getElementById('input-filter-table'),
     btnToggleManualRow: document.getElementById('btn-toggle-manual-row'),
@@ -122,8 +130,12 @@
     manualUsuario: document.getElementById('manual-usuario'),
     manualMonto: document.getElementById('manual-monto'),
     manualMoneda: document.getElementById('manual-moneda'),
+    thTxComision: document.getElementById('th-tx-comision'),
     tbodyTransactions: document.getElementById('tbody-transactions'),
     tfootTransactions: document.getElementById('tfoot-transactions'),
+    excludedSection: document.getElementById('excluded-audit-section'),
+    tbodyExcluded: document.getElementById('tbody-excluded'),
+    btnRestoreAllExcluded: document.getElementById('btn-restore-all-excluded'),
     duplicatesSection: document.getElementById('duplicates-audit-section'),
     tbodyDuplicates: document.getElementById('tbody-duplicates'),
 
@@ -352,8 +364,11 @@
       incluir_pay: Boolean(el.checkBinancePay.checked),
       incluir_depositos: Boolean(el.checkBinanceDeposits.checked),
       incluir_p2p: Boolean(el.checkBinanceP2p ? el.checkBinanceP2p.checked : true),
+      direccion_filtro: (el.selectDireccionFiltro && el.selectDireccionFiltro.value) || 'recibido',
       cliente: el.inputCliente.value || 'TIENDA',
       zelle_monto: el.inputZelle.value || '0',
+      panama_monto: (el.inputPanama && el.inputPanama.value.trim()) || '',
+      comision_pct: (el.inputComisionPct && el.inputComisionPct.value.trim()) || '1,90',
       fecha_envio: el.inputFechaEnvio.value || '',
       orden_dias_whatsapp: el.selectOrdenDias.value || 'desc',
       modo_whatsapp: (el.selectModoWhatsapp && el.selectModoWhatsapp.value) || 'transacciones',
@@ -535,6 +550,7 @@
       moneda: tx.moneda,
       estado: tx.estado,
       origen: tx.origen || null,
+      direccion: tx.direccion || 'recibido',
     }));
   }
 
@@ -542,12 +558,19 @@
     state.lastResponse = data;
     state.hasData = true;
 
+    const rateLabel = data.totales.tasa_comision_pct || '1,90%';
+    if (el.badgeComisionRate) el.badgeComisionRate.textContent = rateLabel;
+    if (el.kpiLabelComision) el.kpiLabelComision.textContent = `Total Comisión ${rateLabel}`;
+    if (el.miniLabelComision) el.miniLabelComision.textContent = `Comisión aplicada (${rateLabel}):`;
+    if (el.thDailyComision) el.thDailyComision.textContent = `Comisión ${rateLabel}`;
+    if (el.thTxComision) el.thTxComision.textContent = `Comisión ${rateLabel}`;
+
     el.kpiTotalRecibido.textContent = `${data.totales.total_recibido_regional} $`;
     el.kpiSubRecibido.textContent = `${data.registros_unicos} pago(s) único(s) · ${data.resumen_diario.length} día(s)`;
 
     el.kpiTotalComision.textContent = `${data.totales.total_comision_regional} $`;
-    el.kpiTotalNeto.textContent = `${data.totales.total_neto_regional} $`;
-    el.kpiSubNeto.textContent = `Banesco: ${data.totales.banesco_panama_regional} $ · Zelle: ${data.totales.zelle_regional} $`;
+    el.kpiTotalNeto.textContent = `${data.totales.total_enviado_regional} $`;
+    el.kpiSubNeto.textContent = `Panamá: ${data.totales.banesco_panama_regional} $ · Zelle: ${data.totales.zelle_regional} $`;
 
     el.kpiDuplicados.textContent = String(data.duplicados_omitidos);
     el.kpiTileDuplicados.classList.toggle('has-duplicates', data.duplicados_omitidos > 0);
@@ -592,6 +615,7 @@
     }
 
     renderTransactionsTable();
+    renderExcludedTable();
 
     // Duplicados Omitidos
     if (data.duplicados_detalle && data.duplicados_detalle.length > 0) {
@@ -647,6 +671,38 @@
     switchTab(state.activeTab);
   }
 
+  function renderExcludedTable() {
+    if (!el.excludedSection || !el.tbodyExcluded) return;
+    if (!state.excludedRecords.length) {
+      el.excludedSection.hidden = true;
+      el.tbodyExcluded.innerHTML = '';
+      return;
+    }
+    el.excludedSection.hidden = false;
+    el.tbodyExcluded.innerHTML = state.excludedRecords
+      .map(
+        (rec, idx) => `
+        <tr>
+          <td class="text-center">
+            <button
+              type="button"
+              class="btn btn-secondary"
+              style="padding:0.2rem 0.55rem;font-size:0.73rem;"
+              data-restore-idx="${idx}"
+              title="Restaurar esta transacción al reporte"
+            >↩ Restaurar</button>
+          </td>
+          <td class="mono">${escapeHtml(rec.fecha)}</td>
+          <td><strong>${escapeHtml(rec.usuario)}</strong></td>
+          <td class="text-right num-tabular">${escapeHtml(rec.monto)} $</td>
+          <td><span class="badge ${rec.moneda === 'USDC' ? 'badge-usdc' : 'badge-usdt'}">${escapeHtml(rec.moneda)}</span></td>
+          <td><span class="origin-tag">${escapeHtml(rec.origen || 'Manual')}</span></td>
+        </tr>
+      `
+      )
+      .join('');
+  }
+
   function renderTransactionsTable() {
     const data = state.lastResponse;
     if (!data) return;
@@ -654,7 +710,7 @@
     const query = state.filterQuery.trim().toLowerCase();
     const filtered = data.transacciones.filter((tx) => {
       if (!query) return true;
-      const haystack = `${tx.fecha} ${tx.fecha_ddmmaa} ${tx.hora} ${tx.usuario} ${tx.moneda} ${tx.monto_regional} ${tx.monto_csv} ${tx.origen || ''}`.toLowerCase();
+      const haystack = `${tx.fecha} ${tx.fecha_ddmmaa} ${tx.hora} ${tx.usuario} ${tx.moneda} ${tx.direccion || 'recibido'} ${tx.monto_regional} ${tx.monto_csv} ${tx.origen || ''}`.toLowerCase();
       return haystack.includes(query);
     });
 
@@ -672,27 +728,32 @@
               ? '<span class="badge badge-nd" title="Hora borrosa o distorsionada">N/D</span>'
               : `<span class="mono">${escapeHtml(tx.hora)}</span>`;
           const coinClass = tx.moneda === 'USDC' ? 'badge-usdc' : 'badge-usdt';
+          const isSent = tx.direccion === 'enviado';
+          const dirBadge = isSent
+            ? '<span class="badge badge-nd" style="margin-left:0.35rem;font-size:0.65rem;">Enviado</span>'
+            : '<span class="badge badge-ok" style="margin-left:0.35rem;font-size:0.65rem;">Recibido</span>';
+          const amountPrefix = isSent ? '-' : '';
           return `
             <tr>
-              <td class="mono">${escapeHtml(tx.fecha)}</td>
-              <td>${horaCell}</td>
-              <td><strong>${escapeHtml(tx.usuario)}</strong></td>
-              <td><span class="badge ${coinClass}">${escapeHtml(tx.moneda)}</span></td>
-              <td class="text-right num-tabular"><strong>${escapeHtml(tx.monto_regional)} $</strong></td>
-              <td class="text-right num-tabular">${escapeHtml(tx.comision_regional)} $</td>
-              <td class="text-right num-tabular">${escapeHtml(tx.neto_regional)} $</td>
-              <td><span class="badge badge-ok">${escapeHtml(tx.estado)}</span></td>
-              <td><span class="origin-tag" title="${escapeHtml(tx.origen || '')}">${escapeHtml(tx.origen || 'Manual')}</span></td>
               <td class="text-center">
                 <button
                   type="button"
                   class="btn btn-secondary"
-                  style="padding:0.2rem 0.5rem;font-size:0.73rem;color:var(--danger-ink);border-color:var(--danger-border);background:var(--danger-bg);"
+                  style="padding:0.22rem 0.55rem;font-size:0.74rem;font-weight:600;color:var(--danger-ink);border-color:var(--danger-border);background:var(--danger-bg);white-space:nowrap;"
                   data-delete-tx="${escapeHtml(tx.id)}"
                   title="Excluir esta transacción del resumen, WhatsApp, CSV y PDF"
                   aria-label="Excluir transacción de ${escapeHtml(tx.usuario)}"
-                >Excluir</button>
+                >✕ Excluir</button>
               </td>
+              <td class="mono">${escapeHtml(tx.fecha)}</td>
+              <td><strong>${escapeHtml(tx.usuario)}</strong>${dirBadge}</td>
+              <td class="text-right num-tabular"><strong>${amountPrefix}${escapeHtml(tx.monto_regional)} $</strong></td>
+              <td class="text-right num-tabular">${escapeHtml(tx.comision_regional)} $</td>
+              <td class="text-right num-tabular">${escapeHtml(tx.neto_regional)} $</td>
+              <td>${horaCell}</td>
+              <td><span class="badge ${coinClass}">${escapeHtml(tx.moneda)}</span></td>
+              <td><span class="badge badge-ok">${escapeHtml(tx.estado)}</span></td>
+              <td><span class="origin-tag" title="${escapeHtml(tx.origen || '')}">${escapeHtml(tx.origen || 'Manual')}</span></td>
             </tr>
           `;
         })
@@ -701,11 +762,11 @@
 
     el.tfootTransactions.innerHTML = `
       <tr>
-        <td colspan="4">TOTALES CONSOLIDADOS (${data.registros_unicos} registros únicos)</td>
+        <td colspan="3">TOTALES CONSOLIDADOS (${data.registros_unicos} registros únicos)</td>
         <td class="text-right num-tabular">${escapeHtml(data.totales.total_recibido_regional)} $</td>
         <td class="text-right num-tabular">${escapeHtml(data.totales.total_comision_regional)} $</td>
         <td class="text-right num-tabular">${escapeHtml(data.totales.total_neto_regional)} $</td>
-        <td colspan="3"></td>
+        <td colspan="4"></td>
       </tr>
     `;
   }
@@ -748,6 +809,8 @@
     formData.append('model', el.selectModel.value);
     formData.append('cliente', el.inputCliente.value || 'TIENDA');
     formData.append('zelle_monto', el.inputZelle.value || '0');
+    formData.append('panama_monto', (el.inputPanama && el.inputPanama.value.trim()) || '');
+    formData.append('comision_pct', (el.inputComisionPct && el.inputComisionPct.value.trim()) || '1,90');
     formData.append('fecha_envio', el.inputFechaEnvio.value || '');
     formData.append('orden_dias_whatsapp', el.selectOrdenDias.value || 'desc');
     formData.append('modo_whatsapp', (el.selectModoWhatsapp && el.selectModoWhatsapp.value) || 'transacciones');
@@ -800,6 +863,8 @@
       registros: records,
       cliente: el.inputCliente.value || 'TIENDA',
       zelle_monto: el.inputZelle.value || '0',
+      panama_monto: (el.inputPanama && el.inputPanama.value.trim()) || '',
+      comision_pct: (el.inputComisionPct && el.inputComisionPct.value.trim()) || '1,90',
       fecha_envio: el.inputFechaEnvio.value || '',
       orden_dias_whatsapp: el.selectOrdenDias.value || 'desc',
       modo_whatsapp: (el.selectModoWhatsapp && el.selectModoWhatsapp.value) || 'transacciones',
@@ -835,9 +900,12 @@
 
   async function loadDemoBatch() {
     hideAlert();
+    state.excludedRecords = [];
     const formData = new FormData();
     formData.append('cliente', el.inputCliente.value || 'TIENDA');
     formData.append('zelle_monto', el.inputZelle.value || '0');
+    formData.append('panama_monto', (el.inputPanama && el.inputPanama.value.trim()) || '');
+    formData.append('comision_pct', (el.inputComisionPct && el.inputComisionPct.value.trim()) || '1,90');
     formData.append('fecha_envio', el.inputFechaEnvio.value || '');
     formData.append('orden_dias_whatsapp', el.selectOrdenDias.value || 'desc');
     formData.append('modo_whatsapp', (el.selectModoWhatsapp && el.selectModoWhatsapp.value) || 'transacciones');
@@ -864,6 +932,8 @@
       registros: extractRawRecordsFromResponse(state.lastResponse),
       cliente: el.inputCliente.value || 'TIENDA',
       zelle_monto: el.inputZelle.value || '0',
+      panama_monto: (el.inputPanama && el.inputPanama.value.trim()) || '',
+      comision_pct: (el.inputComisionPct && el.inputComisionPct.value.trim()) || '1,90',
       fecha_envio: el.inputFechaEnvio.value || '',
       orden_dias_whatsapp: el.selectOrdenDias.value || 'desc',
       modo_whatsapp: (el.selectModoWhatsapp && el.selectModoWhatsapp.value) || 'transacciones',
@@ -900,6 +970,8 @@
       registros: extractRawRecordsFromResponse(state.lastResponse),
       cliente: el.inputCliente.value || 'TIENDA',
       zelle_monto: el.inputZelle.value || '0',
+      panama_monto: (el.inputPanama && el.inputPanama.value.trim()) || '',
+      comision_pct: (el.inputComisionPct && el.inputComisionPct.value.trim()) || '1,90',
       fecha_envio: el.inputFechaEnvio.value || '',
       fecha_inicio: el.inputPeriodStart.value || '',
       fecha_fin: el.inputPeriodEnd.value || '',
@@ -959,19 +1031,30 @@
     hideAlert();
     state.hasData = false;
     state.lastResponse = null;
+    state.excludedRecords = [];
     state.filterQuery = '';
     el.inputFilterTable.value = '';
+    if (el.inputComisionPct) el.inputComisionPct.value = '1,90';
+    if (el.inputPanama) el.inputPanama.value = '';
+    if (el.inputZelle) el.inputZelle.value = '0,00';
+    if (el.badgeComisionRate) el.badgeComisionRate.textContent = '1,90%';
+    if (el.kpiLabelComision) el.kpiLabelComision.textContent = 'Total Comisión 1,90%';
+    if (el.miniLabelComision) el.miniLabelComision.textContent = 'Comisión aplicada (1,90%):';
+    if (el.thDailyComision) el.thDailyComision.textContent = 'Comisión 1,90%';
+    if (el.thTxComision) el.thTxComision.textContent = 'Comisión 1,90%';
 
     el.kpiTotalRecibido.textContent = '0,00 $';
     el.kpiSubRecibido.textContent = '0 pagos válidos';
     el.kpiTotalComision.textContent = '0,00 $';
     el.kpiTotalNeto.textContent = '0,00 $';
-    el.kpiSubNeto.textContent = 'Banesco Panamá: 0,00 $';
+    el.kpiSubNeto.textContent = 'Panamá: 0,00 $ · Zelle: 0,00 $';
     el.kpiDuplicados.textContent = '0';
     el.kpiTileDuplicados.classList.remove('has-duplicates');
     el.kpiSubDuplicados.textContent = 'Clave (fecha, hora, usuario, monto)';
     el.pillTxCount.textContent = '0';
     el.btnExportCsvTop.disabled = true;
+    if (el.btnExportPdfTop) el.btnExportPdfTop.disabled = true;
+    renderExcludedTable();
 
     switchTab('whatsapp');
   }
@@ -1070,6 +1153,8 @@
 
   // Parámetros con recálculo inmediato en Python
   el.inputCliente.addEventListener('input', scheduleRecalculation);
+  if (el.inputComisionPct) el.inputComisionPct.addEventListener('input', scheduleRecalculation);
+  if (el.inputPanama) el.inputPanama.addEventListener('input', scheduleRecalculation);
   el.inputZelle.addEventListener('input', scheduleRecalculation);
   el.inputFechaEnvio.addEventListener('change', scheduleRecalculation);
   el.selectOrdenDias.addEventListener('change', scheduleRecalculation);
@@ -1103,6 +1188,19 @@
     const btn = ev.target.closest('[data-delete-tx]');
     if (!btn || !state.lastResponse) return;
     const targetId = btn.dataset.deleteTx;
+    const targetTx = state.lastResponse.transacciones.find((tx) => tx.id === targetId);
+    if (targetTx) {
+      state.excludedRecords.push({
+        fecha: targetTx.fecha,
+        hora: targetTx.hora,
+        usuario: targetTx.usuario,
+        monto: targetTx.monto_csv,
+        moneda: targetTx.moneda,
+        estado: targetTx.estado,
+        origen: targetTx.origen || null,
+        direccion: targetTx.direccion || 'recibido',
+      });
+    }
     const remaining = state.lastResponse.transacciones
       .filter((tx) => tx.id !== targetId)
       .map((tx) => ({
@@ -1113,9 +1211,31 @@
         moneda: tx.moneda,
         estado: tx.estado,
         origen: tx.origen || null,
+        direccion: tx.direccion || 'recibido',
       }));
     triggerRecalculation(remaining);
   });
+
+  if (el.tbodyExcluded) {
+    el.tbodyExcluded.addEventListener('click', (ev) => {
+      const btn = ev.target.closest('[data-restore-idx]');
+      if (!btn || !state.lastResponse) return;
+      const idx = Number(btn.dataset.restoreIdx);
+      if (Number.isNaN(idx) || idx < 0 || idx >= state.excludedRecords.length) return;
+      const [restored] = state.excludedRecords.splice(idx, 1);
+      const current = extractRawRecordsFromResponse(state.lastResponse);
+      triggerRecalculation([...current, restored]);
+    });
+  }
+
+  if (el.btnRestoreAllExcluded) {
+    el.btnRestoreAllExcluded.addEventListener('click', () => {
+      if (!state.lastResponse || !state.excludedRecords.length) return;
+      const toRestore = state.excludedRecords.splice(0, state.excludedRecords.length);
+      const current = extractRawRecordsFromResponse(state.lastResponse);
+      triggerRecalculation([...current, ...toRestore]);
+    });
+  }
 
   el.btnToggleManualRow.addEventListener('click', () => {
     el.formManualRow.hidden = !el.formManualRow.hidden;
@@ -1134,6 +1254,7 @@
       moneda: el.manualMoneda.value,
       estado: 'Completado',
       origen: 'Ingreso Manual',
+      direccion: 'recibido',
     };
 
     const baseRecords = state.lastResponse

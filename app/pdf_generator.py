@@ -179,8 +179,10 @@ def generate_binance_style_pdf(
             c.drawCentredString(PAGE_W / 2, cursor_y - 40, "Sin recepciones registradas en el período.")
         else:
             for tx in page_txs:
-                # Izquierda: Recepción - {usuario} y Fecha + Hora
-                label = f"Recepción - {tx.usuario}"
+                # Izquierda: Recepción/Envío - {usuario} y Fecha + Hora
+                is_sent = getattr(tx, "direccion", "recibido") == "enviado"
+                prefix = "Envío" if is_sent else "Recepción"
+                label = f"{prefix} - {tx.usuario}"
                 if len(label) > 30:
                     label = label[:29] + "…"
                 c.setFillColor(TEXT_PRIMARY)
@@ -191,11 +193,12 @@ def generate_binance_style_pdf(
                 c.setFont("Helvetica", 9.5)
                 c.drawString(MARGIN_X, cursor_y - 18, f"{tx.fecha} {tx.hora}")
 
-                # Derecha: +{monto} {moneda} en verde Binance y Completado
+                # Derecha: +{monto} o -{monto} {moneda} y Completado
                 amt_clean = format_binance_amount(tx.monto_csv)
-                c.setFillColor(GREEN_BINANCE)
+                c.setFillColor(HexColor("#F6465D") if is_sent else GREEN_BINANCE)
                 c.setFont("Helvetica-Bold", 12.5)
-                c.drawRightString(PAGE_W - MARGIN_X, cursor_y, f"+{amt_clean} {tx.moneda}")
+                sign_char = "-" if is_sent else "+"
+                c.drawRightString(PAGE_W - MARGIN_X, cursor_y, f"{sign_char}{amt_clean} {tx.moneda}")
 
                 c.setFillColor(TEXT_MUTED)
                 c.setFont("Helvetica", 9.5)
@@ -237,7 +240,7 @@ def generate_binance_style_pdf(
             ty -= 17
             c.setFillColor(TEXT_SECONDARY)
             c.setFont("Helvetica", 9.5)
-            c.drawString(MARGIN_X + 12, ty, "Comisión Fija (1,90%):")
+            c.drawString(MARGIN_X + 12, ty, f"Comisión ({result.totales.tasa_comision_pct}):")
             c.drawRightString(PAGE_W - MARGIN_X - 12, ty, f"-{result.totales.total_comision_regional} $")
 
             ty -= 17
@@ -246,8 +249,8 @@ def generate_binance_style_pdf(
             ty -= 20
             c.setFillColor(GREEN_BINANCE)
             c.setFont("Helvetica-Bold", 11)
-            c.drawString(MARGIN_X + 12, ty, f"Total Neto Enviado ({result.fecha_envio_ddmmaa}):")
-            c.drawRightString(PAGE_W - MARGIN_X - 12, ty, f"{result.totales.total_neto_regional} $")
+            c.drawString(MARGIN_X + 12, ty, f"Total Enviado ({result.fecha_envio_ddmmaa}):")
+            c.drawRightString(PAGE_W - MARGIN_X - 12, ty, f"{result.totales.total_enviado_regional} $")
 
         c.showPage()
 
