@@ -667,18 +667,48 @@
 
           <div>
             <div style="display:flex;justify-content:space-between;align-items:center;gap:0.6rem;margin-bottom:0.6rem;flex-wrap:wrap;">
-              <h3 style="margin:0;font-size:0.88rem;">Detalle de Transacciones (Orden Descendente)</h3>
-              <input id="inp-search" type="search" class="input" style="max-width:260px;" placeholder="Filtrar usuario, fecha o monto..." />
+              <div>
+                <h3 style="margin:0;font-size:0.88rem;">Detalle de Transacciones (Orden Descendente)</h3>
+                <span class="hint" style="margin-top:0.1rem;">Excluye cualquier fila y se descontará al instante del resumen, WhatsApp, CSV y PDF.</span>
+              </div>
+              <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;">
+                <button type="button" id="btn-del-selected" class="btn btn-secondary" style="color:var(--danger-ink);border-color:var(--danger-ink);" hidden>
+                  🗑 Excluir seleccionadas (<span id="sel-cnt">0</span>)
+                </button>
+                <input id="inp-search" type="search" class="input" style="max-width:240px;" placeholder="Filtrar usuario, fecha o monto..." />
+              </div>
             </div>
             <div class="table-wrap">
               <table>
                 <thead>
                   <tr>
-                    <th>Fecha</th><th>Hora</th><th>Usuario</th><th>Moneda</th><th class="right">Monto</th><th class="right">Comisión 1,90%</th><th class="right">Neto</th><th>Origen</th><th></th>
+                    <th class="center" style="width:34px;"><input id="chk-all-tx" type="checkbox" title="Seleccionar todas las visibles" /></th>
+                    <th>Fecha</th><th>Hora</th><th>Usuario</th><th>Moneda</th><th class="right">Monto</th><th class="right">Comisión 1,90%</th><th class="right">Neto</th><th>Origen</th><th class="center">Acción</th>
                   </tr>
                 </thead>
                 <tbody id="tb-tx"></tbody>
                 <tfoot id="tf-tx"></tfoot>
+              </table>
+            </div>
+          </div>
+
+          <div id="excluded-section" hidden>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:0.6rem;margin-bottom:0.5rem;flex-wrap:wrap;">
+              <h3 style="margin:0;font-size:0.86rem;color:var(--danger-ink);">
+                Transacciones Excluidas Manualmente (<span id="excl-cnt">0</span>) — No incluidas en resumen ni PDF
+              </h3>
+              <button type="button" id="btn-restore-all" class="btn btn-secondary" style="padding:0.35rem 0.7rem;font-size:0.78rem;">
+                ↩ Restaurar todas
+              </button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Fecha</th><th>Hora</th><th>Usuario</th><th>Moneda</th><th class="right">Monto Excluido</th><th class="center">Restaurar</th>
+                  </tr>
+                </thead>
+                <tbody id="tb-excluded"></tbody>
               </table>
             </div>
           </div>
@@ -768,7 +798,7 @@
 
       const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-      const state = { rawRecords: [], imgQueue: [], search: '', last: null };
+      const state = { rawRecords: [], excludedRecords: [], selectedUids: new Set(), imgQueue: [], search: '', last: null };
       const $ = (id) => document.getElementById(id);
 
       const now = new Date();
@@ -1095,9 +1125,17 @@
         const vis = r.unique.filter((u) => !q || `${u.fecha} ${u.hora} ${u.usuario} ${u.moneda} ${u.origen} ${fmtReg(u.montoCents)}`.toLowerCase().includes(q));
         state.vis = vis;
 
+        // Mantener solo selecciones vigentes
+        const validUids = new Set(r.unique.map((u) => u.uid));
+        state.selectedUids.forEach((uid) => { if (!validUids.has(uid)) state.selectedUids.delete(uid); });
+        $('sel-cnt').textContent = String(state.selectedUids.size);
+        $('btn-del-selected').hidden = state.selectedUids.size === 0;
+        $('chk-all-tx').checked = vis.length > 0 && vis.every((u) => state.selectedUids.has(u.uid));
+
         $('tb-tx').innerHTML = vis.length === 0
-          ? `<tr><td colspan="9" class="center">Sin registros. Extrae con API, sube CSV de Binance, sube Capturas con IA o pulsa Simular [DEMO].</td></tr>`
+          ? `<tr><td colspan="10" class="center">Sin registros. Extrae con API, sube CSV de Binance, sube Capturas con IA o pulsa Simular [DEMO].</td></tr>`
           : vis.map((u, idx) => `<tr>
+              <td class="center"><input type="checkbox" data-sel-uid="${esc(u.uid)}" ${state.selectedUids.has(u.uid) ? 'checked' : ''} style="accent-color:var(--brand-emerald);cursor:pointer;" /></td>
               <td class="mono">${esc(u.fecha)}</td>
               <td class="mono">${u.hora === 'N/D' ? '<span class="badge b-warn">N/D</span>' : esc(u.hora)}</td>
               <td><strong>${esc(u.usuario)}</strong></td>
@@ -1106,11 +1144,35 @@
               <td class="right num">${fmtReg(u.comisionCents)} $</td>
               <td class="right num">${fmtReg(u.netoCents)} $</td>
               <td style="font-size:0.75rem;color:var(--text-muted);">${esc(u.origen)}</td>
-              <td class="center"><button type="button" data-del="${idx}" style="border:none;background:none;cursor:pointer;color:var(--danger-ink);font-weight:700;">✕</button></td>
+              <td class="center">
+                <button type="button" data-del="${idx}" style="border:1px solid var(--danger-ink);background:var(--danger-bg);color:var(--danger-ink);border-radius:4px;padding:0.2rem 0.5rem;font-size:0.73rem;font-weight:700;cursor:pointer;">
+                  Excluir
+                </button>
+              </td>
             </tr>`).join('');
 
-        $('tf-tx').innerHTML = `<tr><td colspan="4">TOTALES (${r.unique.length} registros únicos)</td><td class="right num">${fmtReg(r.totRec)} $</td><td class="right num">${fmtReg(r.totCom)} $</td><td class="right num">${fmtReg(r.totNet)} $</td><td colspan="2"></td></tr>`;
+        $('tf-tx').innerHTML = `<tr><td colspan="5">TOTALES (${r.unique.length} registros únicos)</td><td class="right num">${fmtReg(r.totRec)} $</td><td class="right num">${fmtReg(r.totCom)} $</td><td class="right num">${fmtReg(r.totNet)} $</td><td colspan="2"></td></tr>`;
         $('csv-pre').textContent = r.csvText;
+
+        // Renderizar tabla de excluidas manualmente
+        const excl = state.excludedRecords;
+        $('excl-cnt').textContent = String(excl.length);
+        $('excluded-section').hidden = excl.length === 0;
+        if (excl.length > 0) {
+          $('tb-excluded').innerHTML = excl.map((ex, i) => `
+            <tr style="opacity:0.85;">
+              <td class="mono">${esc(normDate(ex.fecha))}</td>
+              <td class="mono">${esc(normTime(ex.hora))}</td>
+              <td>${esc(ex.usuario)}</td>
+              <td><span class="badge ${String(ex.moneda).toUpperCase() === 'USDC' ? 'b-usdc' : 'b-usdt'}">${esc(ex.moneda)}</span></td>
+              <td class="right num">${fmtReg(parseToCents(ex.monto))} $</td>
+              <td class="center">
+                <button type="button" data-restore="${i}" class="btn btn-secondary" style="padding:0.2rem 0.55rem;font-size:0.73rem;">
+                  ↩ Restaurar
+                </button>
+              </td>
+            </tr>`).join('');
+        }
       }
 
       /* Extracción directa de Capturas con Gemini IA desde el navegador (100% sin servidor) */
@@ -1486,15 +1548,75 @@
       $('btn-toggle-api').addEventListener('click', () => { $('api-drawer').hidden = !$('api-drawer').hidden; });
       $('btn-verify').addEventListener('click', () => verifyApis(false));
       $('btn-close-alert').addEventListener('click', () => { $('alert-bar').hidden = true; });
-      $('btn-reset').addEventListener('click', () => { state.rawRecords = []; state.imgQueue = []; reconcile(); $('alert-bar').hidden = true; });
+      $('btn-reset').addEventListener('click', () => {
+        state.rawRecords = [];
+        state.excludedRecords = [];
+        state.selectedUids.clear();
+        state.imgQueue = [];
+        reconcile();
+        $('alert-bar').hidden = true;
+      });
       ['inp-cliente', 'inp-zelle', 'inp-fecha-envio', 'sel-orden'].forEach((id) => $(id).addEventListener('input', reconcile));
       $('inp-search').addEventListener('input', (e) => { state.search = e.target.value || ''; render(); });
+
+      $('chk-all-tx').addEventListener('change', (e) => {
+        const checked = e.target.checked;
+        (state.vis || []).forEach((u) => {
+          if (checked) state.selectedUids.add(u.uid);
+          else state.selectedUids.delete(u.uid);
+        });
+        render();
+      });
+
+      $('tb-tx').addEventListener('change', (e) => {
+        const chk = e.target.closest('[data-sel-uid]');
+        if (!chk) return;
+        const uid = chk.dataset.selUid;
+        if (chk.checked) state.selectedUids.add(uid);
+        else state.selectedUids.delete(uid);
+        $('sel-cnt').textContent = String(state.selectedUids.size);
+        $('btn-del-selected').hidden = state.selectedUids.size === 0;
+        $('chk-all-tx').checked = (state.vis || []).length > 0 && state.vis.every((u) => state.selectedUids.has(u.uid));
+      });
 
       $('tb-tx').addEventListener('click', (e) => {
         const btn = e.target.closest('[data-del]');
         if (!btn) return;
         const target = state.vis[Number(btn.dataset.del)];
+        if (!target) return;
+        state.excludedRecords.unshift(target.rawRef);
+        state.selectedUids.delete(target.uid);
         state.rawRecords = state.last.unique.filter((u) => u.uid !== target.uid).map((u) => u.rawRef);
+        reconcile();
+        notify(`Transacción de "${target.usuario}" (${fmtReg(target.montoCents)} $) excluida del resumen, WhatsApp, CSV y PDF.`);
+      });
+
+      $('btn-del-selected').addEventListener('click', () => {
+        if (state.selectedUids.size === 0) return;
+        const toExclude = state.last.unique.filter((u) => state.selectedUids.has(u.uid));
+        toExclude.forEach((u) => state.excludedRecords.unshift(u.rawRef));
+        state.rawRecords = state.last.unique.filter((u) => !state.selectedUids.has(u.uid)).map((u) => u.rawRef);
+        state.selectedUids.clear();
+        reconcile();
+        notify(`${toExclude.length} transacción(es) excluida(s) del resumen, WhatsApp, CSV y PDF.`);
+      });
+
+      $('tb-excluded').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-restore]');
+        if (!btn) return;
+        const idx = Number(btn.dataset.restore);
+        const [restored] = state.excludedRecords.splice(idx, 1);
+        if (!restored) return;
+        const active = state.last ? state.last.unique.map((u) => u.rawRef) : [];
+        state.rawRecords = [...active, restored];
+        reconcile();
+      });
+
+      $('btn-restore-all').addEventListener('click', () => {
+        if (state.excludedRecords.length === 0) return;
+        const active = state.last ? state.last.unique.map((u) => u.rawRef) : [];
+        state.rawRecords = [...active, ...state.excludedRecords];
+        state.excludedRecords = [];
         reconcile();
       });
 

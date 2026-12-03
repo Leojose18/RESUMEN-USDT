@@ -684,11 +684,12 @@
               <td class="text-center">
                 <button
                   type="button"
-                  class="file-remove-btn"
+                  class="btn btn-secondary"
+                  style="padding:0.2rem 0.5rem;font-size:0.73rem;color:var(--danger-ink);border-color:var(--danger-border);background:var(--danger-bg);"
                   data-delete-tx="${escapeHtml(tx.id)}"
-                  title="Eliminar esta transacción"
-                  aria-label="Eliminar transacción de ${escapeHtml(tx.usuario)}"
-                >✕</button>
+                  title="Excluir esta transacción del resumen, WhatsApp, CSV y PDF"
+                  aria-label="Excluir transacción de ${escapeHtml(tx.usuario)}"
+                >Excluir</button>
               </td>
             </tr>
           `;
