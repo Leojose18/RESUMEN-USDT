@@ -113,7 +113,7 @@ def _draw_page_background_and_header(
     # Pie de página discreto
     c.setFillColor(TEXT_MUTED)
     c.setFont("Helvetica", 7.8)
-    c.drawString(MARGIN_X, 18, "RECONCILIADOR USDT BINANCE · Auditoría Exacta 1,90%")
+    c.drawString(MARGIN_X, 18, "RECONCILIADOR USDT BINANCE · Auditoría Exacta")
     c.drawRightString(PAGE_W - MARGIN_X, 18, f"Página {page_num} de {total_pages}")
 
     return div_y - 22
