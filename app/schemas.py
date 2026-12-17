@@ -33,6 +33,10 @@ class GeminiExtractedItem(BaseModel):
         ...,
         description='Estado de la recepción, normalizado a "Completado" para pagos recibidos exitosos.',
     )
+    id_orden: Optional[str] = Field(
+        default=None,
+        description="ID de orden o transacción de Binance si es visible en la imagen.",
+    )
 
 
 class RawRecordPayload(BaseModel):
@@ -45,6 +49,7 @@ class RawRecordPayload(BaseModel):
     moneda: str = "USDT"
     estado: str = "Completado"
     direccion: Literal["recibido", "enviado"] = "recibido"
+    id_orden: Optional[str] = None
     origen: Optional[str] = None
 
 
@@ -73,6 +78,7 @@ class AuditedTransaction(BaseModel):
     """Transacción única auditada con cálculos exactos en Decimal (ROUND_HALF_UP)."""
 
     id: str
+    id_orden: Optional[str] = None
     fecha: str
     fecha_ddmmaa: str
     hora: str

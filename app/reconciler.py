@@ -262,6 +262,7 @@ def build_csv_content(transactions: list[AuditedTransaction]) -> str:
             "Fecha",
             "Hora",
             "Usuario",
+            "ID_Orden",
             "Moneda",
             "Monto_Recibido",
             "Comision_1.90%",
@@ -276,6 +277,7 @@ def build_csv_content(transactions: list[AuditedTransaction]) -> str:
                 tx.fecha,
                 tx.hora,
                 tx.usuario,
+                tx.id_orden or "",
                 tx.moneda,
                 tx.monto_csv,
                 tx.comision_csv,
@@ -375,6 +377,7 @@ def reconcile_records(
 
         seen_keys.add(unique_key)
         direccion_norm = "enviado" if str(getattr(item, "direccion", "recibido")).lower() == "enviado" else "recibido"
+        raw_order_id = str(getattr(item, "id_orden", None) or "").strip() or None
         normalized_unique.append(
             {
                 "fecha": fecha_iso,
@@ -384,6 +387,7 @@ def reconcile_records(
                 "moneda": moneda_norm,
                 "estado": "Completado",
                 "direccion": direccion_norm,
+                "id_orden": raw_order_id,
                 "origen": item.origen,
             }
         )
@@ -414,6 +418,7 @@ def reconcile_records(
         audited_transactions.append(
             AuditedTransaction(
                 id=raw_hash,
+                id_orden=rec["id_orden"],
                 fecha=rec["fecha"],
                 fecha_ddmmaa=date_to_ddmmaa(rec["fecha"]),
                 hora=rec["hora"],

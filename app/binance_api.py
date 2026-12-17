@@ -351,7 +351,8 @@ async def fetch_binance_pay_receptions(
 
                     dt_local = datetime.fromtimestamp(tx_time / 1000.0, tz=tz)
                     order_type = str(tx.get("orderType") or "PAY")
-                    short_id = tx_id[-8:] if tx_id else "s/id"
+                    order_id = str(tx.get("orderId") or tx_id or "").strip()
+                    short_id = order_id[-8:] if order_id else "s/id"
                     dir_tag = "Recibido" if tx_dir == "recibido" else "Enviado"
 
                     records.append(
@@ -362,6 +363,7 @@ async def fetch_binance_pay_receptions(
                             monto=str(abs_amount),
                             moneda=currency,
                             estado="Completado",
+                            id_orden=order_id or None,
                             origen=f"API Binance Pay {dir_tag} ({order_type} #{short_id})",
                             direccion=tx_dir,
                         )
@@ -479,6 +481,7 @@ async def fetch_spot_deposits(
                             monto=str(amount_dec),
                             moneda=coin,
                             estado="Completado",
+                            id_orden=(dep_id or tx_hash or None),
                             origen=f"API Depósito {network}",
                         )
                     )
@@ -600,6 +603,7 @@ async def fetch_p2p_c2c_receptions(
                                 monto=str(amount_dec),
                                 moneda=asset,
                                 estado="Completado",
+                                id_orden=order_no or None,
                                 origen=f"API Binance P2P {dir_tag} ({trade_type} #{order_no[-8:]})",
                                 direccion=tx_dir,
                             )
@@ -773,6 +777,7 @@ def build_demo_binance_api_period(
                     monto=f"{dollars}.{cents:02d}",
                     moneda=m_coin,
                     estado="Completado",
+                    id_orden=f"2026{seed % 100000000000:011d}{idx}",
                     origen=m_orig,
                     direccion=tx_dir,
                 )

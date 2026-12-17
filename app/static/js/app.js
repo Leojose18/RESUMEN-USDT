@@ -549,6 +549,7 @@
       monto: tx.monto_csv,
       moneda: tx.moneda,
       estado: tx.estado,
+      id_orden: tx.id_orden || null,
       origen: tx.origen || null,
       direccion: tx.direccion || 'recibido',
     }));
@@ -694,6 +695,7 @@
           </td>
           <td class="mono">${escapeHtml(rec.fecha)}</td>
           <td><strong>${escapeHtml(rec.usuario)}</strong></td>
+          <td class="mono" style="font-size:0.76rem;user-select:all;">${rec.id_orden ? escapeHtml(rec.id_orden) : '<span class="badge badge-nd">N/D</span>'}</td>
           <td class="text-right num-tabular">${escapeHtml(rec.monto)} $</td>
           <td><span class="badge ${rec.moneda === 'USDC' ? 'badge-usdc' : 'badge-usdt'}">${escapeHtml(rec.moneda)}</span></td>
           <td><span class="origin-tag">${escapeHtml(rec.origen || 'Manual')}</span></td>
@@ -710,14 +712,14 @@
     const query = state.filterQuery.trim().toLowerCase();
     const filtered = data.transacciones.filter((tx) => {
       if (!query) return true;
-      const haystack = `${tx.fecha} ${tx.fecha_ddmmaa} ${tx.hora} ${tx.usuario} ${tx.moneda} ${tx.direccion || 'recibido'} ${tx.monto_regional} ${tx.monto_csv} ${tx.origen || ''}`.toLowerCase();
+      const haystack = `${tx.fecha} ${tx.fecha_ddmmaa} ${tx.hora} ${tx.usuario} ${tx.id_orden || ''} ${tx.moneda} ${tx.direccion || 'recibido'} ${tx.monto_regional} ${tx.monto_csv} ${tx.origen || ''}`.toLowerCase();
       return haystack.includes(query);
     });
 
     if (filtered.length === 0) {
       el.tbodyTransactions.innerHTML = `
         <tr>
-          <td colspan="10" class="text-center">No hay transacciones que coincidan con el filtro actual.</td>
+          <td colspan="11" class="text-center">No hay transacciones que coincidan con el filtro actual.</td>
         </tr>
       `;
     } else {
@@ -727,6 +729,9 @@
             tx.hora === 'N/D'
               ? '<span class="badge badge-nd" title="Hora borrosa o distorsionada">N/D</span>'
               : `<span class="mono">${escapeHtml(tx.hora)}</span>`;
+          const orderIdCell = tx.id_orden
+            ? `<span class="mono" style="font-size:0.77rem;user-select:all;white-space:nowrap;" title="ID de Orden: ${escapeHtml(tx.id_orden)}">${escapeHtml(tx.id_orden)}</span>`
+            : '<span class="badge badge-nd">N/D</span>';
           const coinClass = tx.moneda === 'USDC' ? 'badge-usdc' : 'badge-usdt';
           const isSent = tx.direccion === 'enviado';
           const dirBadge = isSent
@@ -747,6 +752,7 @@
               </td>
               <td class="mono">${escapeHtml(tx.fecha)}</td>
               <td><strong>${escapeHtml(tx.usuario)}</strong>${dirBadge}</td>
+              <td>${orderIdCell}</td>
               <td class="text-right num-tabular"><strong>${amountPrefix}${escapeHtml(tx.monto_regional)} $</strong></td>
               <td class="text-right num-tabular">${escapeHtml(tx.comision_regional)} $</td>
               <td class="text-right num-tabular">${escapeHtml(tx.neto_regional)} $</td>
@@ -762,7 +768,7 @@
 
     el.tfootTransactions.innerHTML = `
       <tr>
-        <td colspan="3">TOTALES CONSOLIDADOS (${data.registros_unicos} registros únicos)</td>
+        <td colspan="4">TOTALES CONSOLIDADOS (${data.registros_unicos} registros únicos)</td>
         <td class="text-right num-tabular">${escapeHtml(data.totales.total_recibido_regional)} $</td>
         <td class="text-right num-tabular">${escapeHtml(data.totales.total_comision_regional)} $</td>
         <td class="text-right num-tabular">${escapeHtml(data.totales.total_neto_regional)} $</td>
@@ -1197,6 +1203,7 @@
         monto: targetTx.monto_csv,
         moneda: targetTx.moneda,
         estado: targetTx.estado,
+        id_orden: targetTx.id_orden || null,
         origen: targetTx.origen || null,
         direccion: targetTx.direccion || 'recibido',
       });
@@ -1210,6 +1217,7 @@
         monto: tx.monto_csv,
         moneda: tx.moneda,
         estado: tx.estado,
+        id_orden: tx.id_orden || null,
         origen: tx.origen || null,
         direccion: tx.direccion || 'recibido',
       }));

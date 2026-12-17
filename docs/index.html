@@ -697,7 +697,7 @@
                   <tr>
                     <th class="center" style="width:34px;"><input id="chk-all-tx" type="checkbox" title="Seleccionar todas las visibles" /></th>
                     <th class="center">Excluir</th>
-                    <th>Fecha</th><th>Usuario</th><th class="right">Monto</th><th id="th-tx-com" class="right">Comisión 1,90%</th><th class="right">Neto</th><th>Hora</th><th>Moneda</th><th>Origen</th>
+                    <th>Fecha</th><th>Usuario</th><th>ID. Orden</th><th class="right">Monto</th><th id="th-tx-com" class="right">Comisión 1,90%</th><th class="right">Neto</th><th>Hora</th><th>Moneda</th><th>Origen</th>
                   </tr>
                 </thead>
                 <tbody id="tb-tx"></tbody>
@@ -1191,7 +1191,7 @@
           : r.daily.map((d) => `<tr><td class="mono"><strong>Dia ${esc(d.ddmmaa)}</strong></td><td class="mono">${esc(d.fecha)}</td><td class="center mono">${d.count}</td><td class="right num"><strong>${fmtReg(d.montoCents)} $</strong></td><td class="right num">${fmtReg(d.comisionCents)} $</td><td class="right num">${fmtReg(d.netoCents)} $</td></tr>`).join('');
 
         const q = state.search.toLowerCase();
-        const vis = r.unique.filter((u) => !q || `${u.fecha} ${u.hora} ${u.usuario} ${u.moneda} ${u.origen} ${fmtReg(u.montoCents)}`.toLowerCase().includes(q));
+        const vis = r.unique.filter((u) => !q || `${u.fecha} ${u.hora} ${u.usuario} ${u.rawRef?.id_orden || ''} ${u.moneda} ${u.origen} ${fmtReg(u.montoCents)}`.toLowerCase().includes(q));
         state.vis = vis;
 
         // Mantener solo selecciones vigentes
@@ -1202,7 +1202,7 @@
         $('chk-all-tx').checked = vis.length > 0 && vis.every((u) => state.selectedUids.has(u.uid));
 
         $('tb-tx').innerHTML = vis.length === 0
-          ? `<tr><td colspan="10" class="center">Sin registros. Extrae con API, sube CSV de Binance, sube Capturas con IA o pulsa Simular [DEMO].</td></tr>`
+          ? `<tr><td colspan="11" class="center">Sin registros. Extrae con API, sube CSV de Binance, sube Capturas con IA o pulsa Simular [DEMO].</td></tr>`
           : vis.map((u, idx) => `<tr>
               <td class="center"><input type="checkbox" data-sel-uid="${esc(u.uid)}" ${state.selectedUids.has(u.uid) ? 'checked' : ''} style="accent-color:var(--brand-emerald);cursor:pointer;" /></td>
               <td class="center">
@@ -1212,6 +1212,7 @@
               </td>
               <td class="mono">${esc(u.fecha)}</td>
               <td><strong>${esc(u.usuario)}</strong></td>
+              <td class="mono" style="font-size:0.76rem;user-select:all;white-space:nowrap;">${u.rawRef?.id_orden ? esc(u.rawRef.id_orden) : '<span class="badge b-warn">N/D</span>'}</td>
               <td class="right num"><strong>${fmtReg(u.montoCents)} $</strong></td>
               <td class="right num">${fmtReg(u.comisionCents)} $</td>
               <td class="right num">${fmtReg(u.netoCents)} $</td>
@@ -1220,7 +1221,7 @@
               <td style="font-size:0.75rem;color:var(--text-muted);">${esc(u.origen)}</td>
             </tr>`).join('');
 
-        $('tf-tx').innerHTML = `<tr><td colspan="4">TOTALES (${r.unique.length} registros únicos)</td><td class="right num">${fmtReg(r.totRec)} $</td><td class="right num">${fmtReg(r.totCom)} $</td><td class="right num">${fmtReg(r.totNet)} $</td><td colspan="3"></td></tr>`;
+        $('tf-tx').innerHTML = `<tr><td colspan="5">TOTALES (${r.unique.length} registros únicos)</td><td class="right num">${fmtReg(r.totRec)} $</td><td class="right num">${fmtReg(r.totCom)} $</td><td class="right num">${fmtReg(r.totNet)} $</td><td colspan="3"></td></tr>`;
         $('csv-pre').textContent = r.csvText;
 
         // Renderizar tabla de excluidas manualmente
@@ -1475,7 +1476,7 @@
             const data = await res.json();
             if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
             rows = (data.transacciones || []).map((tx) => ({
-              fecha: tx.fecha, hora: tx.hora, usuario: tx.usuario, monto: tx.monto_csv, moneda: tx.moneda, estado: tx.estado, origen: tx.origen,
+              fecha: tx.fecha, hora: tx.hora, usuario: tx.usuario, id_orden: tx.id_orden || null, monto: tx.monto_csv, moneda: tx.moneda, estado: tx.estado, origen: tx.origen,
             }));
           }
 

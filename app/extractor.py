@@ -143,6 +143,7 @@ async def extract_single_image(
                         monto=validated.monto,
                         moneda=validated.moneda,
                         estado=validated.estado,
+                        id_orden=validated.id_orden,
                         origen=filename,
                     )
                 )

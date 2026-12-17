@@ -254,6 +254,8 @@ def test_direction_filter_and_custom_params_api():
     body = res.json()
     assert body["registros_unicos"] > 0
     assert all(tx["direccion"] == "enviado" for tx in body["transacciones"])
+    assert all(tx.get("id_orden") for tx in body["transacciones"])
+    assert "ID_Orden" in body["csv_contenido"]
     assert body["totales"]["tasa_comision_pct"] == "2,00%"
     assert body["totales"]["banesco_panama_regional"] == "100,00"
     assert body["totales"]["zelle_regional"] == "50,00"
